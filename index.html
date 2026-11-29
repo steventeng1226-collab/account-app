@@ -55,7 +55,7 @@ html, body {
   padding: 0 14px;
   z-index: 300;
 }
-#header .logo { display: flex; align-items: center; gap: 8px; }
+#header .logo { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 #header .logo span { font-size: 20px; }
 #header h1 { font-size: 14px; font-weight: 700; color: var(--text); letter-spacing: .3px; white-space: nowrap; }
 #header .ver {
@@ -611,9 +611,9 @@ textarea { resize: none; height: 64px; }
     <h1>流水帳統計中心</h1>
     <span class="ver" id="ver-badge">v5.5.1</span>
   </div>
-  <div style="display:flex;align-items:center;gap:8px">
-    <span id="rate-badge" style="font-size:10px;color:#f59e0b;font-weight:600;white-space:nowrap">匯率載入中...</span>
-    <button class="settings-btn" onclick="openSettings()" title="設定">⚙️</button>
+  <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;justify-content:flex-end;margin-left:8px">
+    <span id="rate-badge" style="font-size:10px;color:#f59e0b;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">匯率載入中...</span>
+    <button class="settings-btn" onclick="openSettings()" title="設定" style="flex-shrink:0">⚙️</button>
   </div>
 </div>
 
@@ -914,7 +914,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.10.1';
+const VERSION    = 'v5.10.2';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -1000,7 +1000,7 @@ async function fetchExchangeRate() {
 
   if (rate) {
     VND_RATE = 1 / rate;
-    if (rateEl) rateEl.textContent = `1 TWD ≈ ${Math.round(rate)} VND`;
+    if (rateEl) rateEl.textContent = `1 TWD≈${Math.round(rate)} VND`;
   } else {
     VND_RATE = 1 / 1200;
     if (rateEl) rateEl.textContent = '1 TWD ≈ 1,200 VND（預設）';
@@ -1569,7 +1569,7 @@ function renderTotal() {
       <button class="analysis-btn" onclick="openAnalysis()" style="margin:0 auto;flex-shrink:0;padding:6px 16px">🤖 AI 消費分析</button>
 
       <div class="chart-box" style="flex:1;min-height:0;height:auto;margin:0;display:flex;flex-direction:column">
-        <div class="chart-title" style="flex-shrink:0">每月支出 vs 可用 ${fmt(MONTH_FUND)}　<span style="color:#4ade80">■結餘</span> <span style="color:#f87171">■透支</span> <span style="color:#60a5fa">■本月</span></div>
+        <div class="chart-title" style="flex-shrink:0">每月支出 vs 可用 ${fmt(MONTH_FUND)} <span style="color:#f87171">┄</span>　<span style="color:#4ade80">■結餘</span> <span style="color:#f87171">■透支</span> <span style="color:#60a5fa">■本月</span></div>
         <div style="flex:1;min-height:0;position:relative"><canvas id="chart-trend"></canvas></div>
       </div>
     </div>
@@ -1608,6 +1608,13 @@ function renderTotal() {
             ctx.fillStyle = isNow[i] ? '#93c5fd' : (left < 0 ? '#f87171' : '#4ade80');
             ctx.fillText(fmtK(left), bar.x, bar.y - 4);
           });
+          // 柱子底部標當月支出金額
+          ctx.font = '700 9px "DM Mono", monospace';
+          ctx.fillStyle = '#0b1220';
+          meta.data.forEach((bar, i) => {
+            if (bar.base - bar.y < 16) return;   // 柱子太矮放不下
+            ctx.fillText(Math.round(vals[i] / 1000) + 'k', bar.x, bar.base - 5);
+          });
           ctx.restore();
         }
       };
@@ -1616,6 +1623,8 @@ function renderTotal() {
           labels: monthEntries.map(e => mLbl(e[0])),
           datasets: [
             { type: 'bar', label: '支出', data: vals, backgroundColor: barColor, borderRadius: 3, maxBarThickness: 26, order: 2 },
+            { type: 'line', label: '可用上限', data: vals.map(() => MONTH_FUND), borderColor: '#f87171', borderDash: [6, 4],
+              borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0, fill: false, order: 1 },
           ]
         },
         plugins: [surplusLabels],
