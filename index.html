@@ -277,6 +277,8 @@ textarea { resize: none; height: 64px; }
   cursor: pointer; font-family: 'Noto Sans TC', sans-serif;
   transition: all .15s; user-select: none;
 }
+.pills#pills-pay, .pills#edit-pills-pay { flex-wrap: nowrap; }
+#pills-pay .pill { padding: 6px 11px; white-space: nowrap; }
 .pill.selected { background: var(--accent2); border-color: var(--accent); color: #fff; font-weight: 600; }
 .pill.unselected-warn { border-color: var(--red); }
 
@@ -610,7 +612,7 @@ textarea { resize: none; height: 64px; }
     <span class="ver" id="ver-badge">v5.5.1</span>
   </div>
   <div style="display:flex;align-items:center;gap:8px">
-    <span id="rate-badge" style="font-size:10px;color:#f59e0b;font-weight:600">匯率載入中...</span>
+    <span id="rate-badge" style="font-size:10px;color:#f59e0b;font-weight:600;white-space:nowrap">匯率載入中...</span>
     <button class="settings-btn" onclick="openSettings()" title="設定">⚙️</button>
   </div>
 </div>
@@ -912,7 +914,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.10.0';
+const VERSION    = 'v5.10.1';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -945,7 +947,7 @@ let USD_RATE   = 32.0;    // 1 USD = 32 TWD 預設值
 const CO_KEYS    = ['公司代墊'];
 const CATEGORIES = ['食','衣','住','行','育','樂','醫療','保險、稅','固定','越南固定','公司代墊','人情往來','金融費用','其他'];
 const CURRENCIES = ['TWD','VND','USD'];
-const PAYMENTS   = ['現金','信用卡','銀行轉帳'];
+const PAYMENTS   = ['現金','信用卡','轉帳'];
 const CUR_LABEL  = { TWD:'TWD (新台幣)', VND:'VND (越南盾)', USD:'USD (美元)' };
 const PASTEL     = ['#7ec8e3','#f9c784','#a8d8a8','#f9a8d4','#c4b5fd','#fdba74','#86efac','#fda4af','#93c5fd','#fcd34d'];
 // 類別固定配色：同一類別在圓餅、清單、排行表都是同一個顏色
@@ -1666,15 +1668,15 @@ function renderTotal() {
 // ════════════════════════════════════
 let listFilter = '全部';
 let listSearch = '';
-let listPay    = '全部';   // 全部／信用卡／現金／銀行轉帳
+let listPay    = '全部';   // 全部／信用卡／現金／轉帳
 let CARD_CUTOFF = 0;       // 信用卡結帳日（0＝依自然月）
 try { CARD_CUTOFF = parseInt(localStorage.getItem('card_cutoff'), 10) || 0; } catch(e) {}
-const PAY_OPTS = [['全部', '全部付款'], ['信用卡', '💳 信用卡'], ['現金', '現金'], ['銀行轉帳', '銀行轉帳']];
+const PAY_OPTS = [['全部', '全部付款'], ['信用卡', '💳 信用卡'], ['現金', '現金'], ['轉帳', '轉帳']];
 
 function payMatch(r) {
   if (listPay === '全部') return true;
   const p = r['支付方式'] || '';
-  if (listPay === '銀行轉帳') return p.includes('銀行') || p.includes('轉帳');
+  if (listPay === '轉帳') return p.includes('轉帳');
   return p.includes(listPay);
 }
 const cardMode = () => listPay === '信用卡' && CARD_CUTOFF > 0;
@@ -1970,7 +1972,7 @@ function selectACEl(el) {
   if (cat) selCat = cat;
   if (cur) selCur = cur;
   if (pay) {
-    const payMap = ['現金','信用卡','銀行轉帳'];
+    const payMap = PAYMENTS;
     const matched = payMap.find(k => pay.includes(k));
     selPay = matched || '';
   }
@@ -2266,11 +2268,7 @@ function openEditModal(r) {
   editSelCat = r['類別'] || '';
   const curRaw = r['幣別'] || '';
   editSelCur = curRaw.includes('VND') ? 'VND' : curRaw.includes('USD') ? 'USD' : 'TWD';
-  editSelPay = r['支付方式'] || '';
-  // 移除 (Wallet/Pocket...) 等括號內容
-  if (editSelPay.includes('（') || editSelPay.includes('(')) {
-    editSelPay = editSelPay.split(/[（(]/)[0].trim();
-  }
+  editSelPay = PAYMENTS.find(k => (r['支付方式'] || '').includes(k)) || '';
 
   document.getElementById('edit-date').value = r['日期'] || '';
   document.getElementById('edit-amt').value  = r['金額'] || '';
