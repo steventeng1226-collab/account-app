@@ -176,6 +176,10 @@ canvas { width: 100% !important; }
   overflow-x: auto; padding-bottom: 4px;
 }
 .list-filter::-webkit-scrollbar { display: none; }
+.pay-filter { margin-bottom: 6px; }
+.pay-filter .filter-btn { padding: 3px 11px; }
+.filter-btn.card.active { background: #7c3aed; border-color: #7c3aed; }
+.sum-cur { font-size: 10.5px; color: #c4b5fd; margin-top: 4px; font-family: 'DM Mono', monospace; line-height: 1.5; }
 .filter-btn {
   flex: 0 0 auto;
   background: var(--bg3); border: 1px solid var(--border2);
@@ -769,6 +773,12 @@ textarea { resize: none; height: 64px; }
       <div style="font-size:11px;color:#64748b;margin-top:4px">每月個人支出（不含公司代墊）跟這個金額比，算結餘或透支</div>
     </div>
     <div style="margin-bottom:16px">
+      <label style="font-size:12px;color:#64748b;display:block;margin-bottom:6px">💳 信用卡結帳日（每月幾號）</label>
+      <input type="number" id="settings-card-cutoff" placeholder="例：20（空白＝依自然月）" inputmode="numeric" min="1" max="31"
+        style="width:100%;padding:12px;background:#1e293b;border:1px solid #334155;border-radius:10px;color:#e2e8f0;font-size:15px;box-sizing:border-box">
+      <div style="font-size:11px;color:#64748b;margin-top:4px">清單選「💳 信用卡」時，月份會改成帳單期間，例如結帳日 20 號：11月帳單＝10/21～11/20</div>
+    </div>
+    <div style="margin-bottom:16px">
       <label style="font-size:12px;color:#64748b;display:block;margin-bottom:6px">🎁 分紅／年獎（計入累計結餘，不影響每月透支判斷）</label>
       <div id="bonus-editor"></div>
       <button type="button" onclick="addBonusRow()" style="width:100%;padding:9px;background:transparent;border:1px dashed #334155;border-radius:10px;color:#94a3b8;font-size:13px;cursor:pointer;margin-top:6px">＋ 新增一筆</button>
@@ -902,7 +912,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.9.5';
+const VERSION    = 'v5.10.0';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -933,7 +943,7 @@ function monthSpendMap() {
 let VND_RATE   = 0.00128; // 預設值，啟動後自動更新
 let USD_RATE   = 32.0;    // 1 USD = 32 TWD 預設值
 const CO_KEYS    = ['公司代墊'];
-const CATEGORIES = ['食','住','行','育','樂','醫療','保險、稅','固定','越南固定','公司代墊','人情往來','金融費用','其他'];
+const CATEGORIES = ['食','衣','住','行','育','樂','醫療','保險、稅','固定','越南固定','公司代墊','人情往來','金融費用','其他'];
 const CURRENCIES = ['TWD','VND','USD'];
 const PAYMENTS   = ['現金','信用卡','銀行轉帳'];
 const CUR_LABEL  = { TWD:'TWD (新台幣)', VND:'VND (越南盾)', USD:'USD (美元)' };
@@ -942,7 +952,7 @@ const PASTEL     = ['#7ec8e3','#f9c784','#a8d8a8','#f9a8d4','#c4b5fd','#fdba74',
 const CAT_COLOR  = {
   '固定':'#7ec8e3', '越南固定':'#f9c784', '保險、稅':'#a8d8a8', '食':'#f9a8d4', '樂':'#c4b5fd', '住':'#fdba74',
   '行':'#86efac', '育':'#fda4af', '其他':'#93c5fd', '醫療':'#fcd34d', '公司代墊':'#94a3b8',
-  '人情往來':'#f87171', '金融費用':'#5eead4',
+  '人情往來':'#f87171', '金融費用':'#5eead4', '衣':'#d946ef',
 };
 function catColor(c) { return CAT_COLOR[c] || '#64748b'; }
 function esc(s) {
@@ -1656,6 +1666,36 @@ function renderTotal() {
 // ════════════════════════════════════
 let listFilter = '全部';
 let listSearch = '';
+let listPay    = '全部';   // 全部／信用卡／現金／銀行轉帳
+let CARD_CUTOFF = 0;       // 信用卡結帳日（0＝依自然月）
+try { CARD_CUTOFF = parseInt(localStorage.getItem('card_cutoff'), 10) || 0; } catch(e) {}
+const PAY_OPTS = [['全部', '全部付款'], ['信用卡', '💳 信用卡'], ['現金', '現金'], ['銀行轉帳', '銀行轉帳']];
+
+function payMatch(r) {
+  if (listPay === '全部') return true;
+  const p = r['支付方式'] || '';
+  if (listPay === '銀行轉帳') return p.includes('銀行') || p.includes('轉帳');
+  return p.includes(listPay);
+}
+const cardMode = () => listPay === '信用卡' && CARD_CUTOFF > 0;
+
+// 信用卡帳單月份：結帳日之後的消費算下個月帳單
+function billYM(r) {
+  const d = new Date(r['日期']);
+  if (isNaN(d)) return r['年月'];
+  let y = d.getFullYear(), m = d.getMonth() + 1;
+  if (d.getDate() > CARD_CUTOFF) { m++; if (m > 12) { m = 1; y++; } }
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+const listKey = r => cardMode() ? billYM(r) : r['年月'];
+
+function billRange(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  const endDay = Math.min(CARD_CUTOFF, new Date(y, m, 0).getDate());
+  const pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y;
+  const prevEnd = Math.min(CARD_CUTOFF, new Date(py, pm, 0).getDate());
+  return `${pm}/${prevEnd + 1}～${m}/${endDay}`;
+}
 let listLimit  = 100;      // 先畫 100 筆，捲到底再加
 let _listObs   = null;
 const WEEKDAY  = ['日','一','二','三','四','五','六'];
@@ -1665,9 +1705,9 @@ function renderList() {
   const page = document.getElementById('page-list');
   if (!allData.length) { page.innerHTML = '<div class="empty">📭 尚無資料</div>'; return; }
 
-  const months = [...new Set(allData.map(r => r['年月']))].filter(Boolean).sort().reverse();
+  const months = [...new Set(allData.map(listKey))].filter(Boolean).sort().reverse();
   if (listFilter !== '全部' && !months.includes(listFilter)) listFilter = '全部';
-  const key = months.join(',');
+  const key = (cardMode() ? 'card|' : '') + months.join(',');
 
   if (page.dataset.months !== key || !document.getElementById('list-body')) {
     const label = f => {
@@ -1678,8 +1718,10 @@ function renderList() {
     };
     page.dataset.months = key;
     page.innerHTML = `
+      <div class="list-filter pay-filter" id="pay-filter">${PAY_OPTS.map(([v, t]) =>
+        `<button class="filter-btn${v === '信用卡' ? ' card' : ''}" data-p="${v}" onclick="setListPay('${v}')">${t}</button>`).join('')}</div>
       <div class="list-filter" id="list-filter">${['全部', ...months].map(f =>
-        `<button class="filter-btn" data-f="${f}" onclick="setListFilter('${f}')">${label(f)}</button>`).join('')}</div>
+        `<button class="filter-btn" data-f="${f}" onclick="setListFilter('${f}')">${label(f)}${cardMode() && f !== '全部' ? '帳單' : ''}</button>`).join('')}</div>
       <div class="list-search-wrap">
         <input type="text" class="list-search-input" id="list-search-inp" autocomplete="off"
           placeholder="🔍 搜尋項目、類別、備註..."
@@ -1692,6 +1734,17 @@ function renderList() {
     document.getElementById('list-search-inp').value = listSearch;
   }
   renderListBody();
+}
+
+function setListPay(p) {
+  const wasCard = cardMode();
+  listPay = p; listLimit = 100;
+  if (cardMode() !== wasCard) {
+    // 切換自然月／帳單期間：月份按鈕要重建（同一個月份代碼沿用）
+    renderList();
+  } else {
+    renderListBody();
+  }
 }
 
 function setListFilter(f) {
@@ -1737,11 +1790,13 @@ function renderListBody() {
   if (!body || !summary) return;
 
   document.querySelectorAll('#list-filter .filter-btn').forEach(b => b.classList.toggle('active', b.dataset.f === listFilter));
+  document.querySelectorAll('#pay-filter .filter-btn').forEach(b => b.classList.toggle('active', b.dataset.p === listPay));
   const clr = document.getElementById('list-search-clear');
   if (clr) clr.style.display = listSearch ? '' : 'none';
 
   // 月份過濾
-  let filtered = listFilter === '全部' ? allData : allData.filter(r => r['年月'] === listFilter);
+  let filtered = listFilter === '全部' ? allData : allData.filter(r => listKey(r) === listFilter);
+  if (listPay !== '全部') filtered = filtered.filter(payMatch);
 
   // 搜尋過濾（項目名稱 + 類別 + 備註）
   const q = listSearch.trim().toLowerCase();
@@ -1759,10 +1814,35 @@ function renderListBody() {
 
   // 統計列（有篩選或搜尋時置頂）
   const sumTWD = sorted.reduce((s, r) => s + (r['台幣金額'] || 0), 0);
-  summary.innerHTML = (q || listFilter !== '全部')
-    ? `<div class="list-sum-bar">
-        <span style="font-size:11px;color:#93c5fd">📊 ${q ? '「' + esc(listSearch.trim()) + '」' : listFilter} · ${sorted.length} 筆</span>
-        <span style="font-size:16px;font-weight:700;color:#f1f5f9;font-family:'DM Mono',monospace">NT$ ${fmt(sumTWD)}</span>
+  const sumParts = [];
+  if (listFilter !== '全部') {
+    const [fy, fm] = listFilter.split('-');
+    sumParts.push(cardMode() ? `${parseInt(fm)}月帳單 ${billRange(listFilter)}` : listFilter);
+  }
+  if (listPay !== '全部') sumParts.push(listPay);
+  if (q) sumParts.push('「' + esc(listSearch.trim()) + '」');
+
+  // 信用卡：分幣別列出原幣合計，方便跟帳單核對
+  let curLine = '';
+  if (listPay === '信用卡' && sorted.length) {
+    const cur = {};
+    sorted.forEach(r => {
+      const c = (r['幣別'] || '').includes('VND') ? 'VND' : (r['幣別'] || '').includes('USD') ? 'USD' : 'TWD';
+      cur[c] = cur[c] || { n: 0, amt: 0, twd: 0 };
+      cur[c].n++; cur[c].amt += parseFloat(r['金額']) || 0; cur[c].twd += r['台幣金額'] || 0;
+    });
+    const sym = { TWD: 'NT$', VND: '₫', USD: 'US$' };
+    curLine = '<div class="sum-cur">' + ['TWD', 'VND', 'USD'].filter(k => cur[k]).map(k =>
+      `${sym[k]} ${k === 'USD' ? cur[k].amt.toLocaleString('en-US', { maximumFractionDigits: 2 }) : fmt(cur[k].amt)}` +
+      (k !== 'TWD' ? `（≈NT$ ${fmt(cur[k].twd)}）` : '') + ` · ${cur[k].n}筆`).join('<br>') + '</div>';
+  }
+
+  summary.innerHTML = sumParts.length
+    ? `<div class="list-sum-bar" style="${listPay === '信用卡' ? 'border-color:#7c3aed;background:#1e1438;' : ''}display:block">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:11px;color:#93c5fd">📊 ${sumParts.join(' · ')} · ${sorted.length} 筆</span>
+          <span style="font-size:16px;font-weight:700;color:#f1f5f9;font-family:'DM Mono',monospace;white-space:nowrap">NT$ ${fmt(sumTWD)}</span>
+        </div>${curLine}
       </div>`
     : '';
 
@@ -1793,7 +1873,7 @@ function renderListBody() {
   const rest = sorted.length - listLimit;
   html += rest > 0
     ? `<div class="list-caption" id="list-more" onclick="listLimit+=100;renderListBody()">載入更多（還有 ${rest} 筆）</div>`
-    : (q || listFilter !== '全部' ? '' : `<div class="list-caption">共 ${sorted.length} 筆</div>`);
+    : (q || listFilter !== '全部' || listPay !== '全部' ? '' : `<div class="list-caption">共 ${sorted.length} 筆</div>`);
   body.innerHTML = html;
 
   // 捲到底自動載入下一批
@@ -2748,6 +2828,7 @@ function openSettings() {
   document.getElementById('settings-cloud-name').value = localStorage.getItem('cloudinary_name') || '';
   document.getElementById('settings-upload-preset').value = localStorage.getItem('cloudinary_preset') || '';
   document.getElementById('settings-month-fund').value = MONTH_FUND;
+  document.getElementById('settings-card-cutoff').value = CARD_CUTOFF || '';
   const sv = document.getElementById('settings-ver'); if (sv) sv.textContent = VERSION;
   renderBonusEditor();
   document.getElementById('settings-modal').style.display = 'flex';
@@ -2792,6 +2873,9 @@ function saveSettings() {
     MONTH_FUND = Math.round(fund);
     try { localStorage.setItem('month_fund', String(MONTH_FUND)); } catch(e) {}
   }
+  const cut = parseInt(document.getElementById('settings-card-cutoff').value, 10);
+  CARD_CUTOFF = (cut >= 1 && cut <= 31) ? cut : 0;
+  try { localStorage.setItem('card_cutoff', String(CARD_CUTOFF)); } catch(e) {}
   BONUS_LIST = [...document.querySelectorAll('#bonus-editor .bonus-row')].map(row => ({
     ym:  row.querySelector('.b-ym').value,
     amt: Math.round(parseFloat(row.querySelector('.b-amt').value) || 0),
@@ -2800,6 +2884,7 @@ function saveSettings() {
 
   showToast('✅ 設定已儲存！', 'ok');
   closeSettings();
+  const lp = document.getElementById('page-list'); if (lp) lp.dataset.months = '';
   renderCurrentTab();
 }
 
@@ -2861,7 +2946,7 @@ async function triggerAIScan() {
   "item": "消費項目名稱（簡短）",
   "amount": 數字（金額，不含幣別符號）,
   "currency": "TWD 或 VND 或 USD",
-  "category": "從以下選一：食/住/行/育/樂/醫療/保險、稅/固定/越南固定/公司代墊/人情往來/金融費用/其他（紅包、白包、送禮、請客→人情往來；利息、手續費、年費→金融費用）",
+  "category": "從以下選一：食/衣/住/行/育/樂/醫療/保險、稅/固定/越南固定/公司代墊/人情往來/金融費用/其他（衣服、鞋子、包包、置裝→衣；紅包、白包、送禮、請客→人情往來；利息、手續費、年費→金融費用）",
   "date": "日期 yyyy-mm-dd 格式，若無法辨識則空字串",
   "note": "補充備註（可空）"
 }`;
