@@ -914,7 +914,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.10.2';
+const VERSION    = 'v5.11.1';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -933,19 +933,29 @@ function fmtK(v) {
   const a = Math.abs(v), s = v < 0 ? '−' : '+';
   return s + (a >= 1000 ? Math.round(a / 1000) + 'k' : Math.round(a));
 }
-// 每月結餘：每個月份 個人支出（不含公司代墊）
+// 每月結餘：每個月份 個人支出（不含公司代墊、儲蓄）
 function monthSpendMap() {
   const m = {};
   allData.forEach(r => {
-    if (CO_KEYS.includes(r['類別'] || '') || !r['年月'] || r['年月'] === 'NaN-NaN') return;
-    m[r['年月']] = (m[r['年月']] || 0) + (r['台幣金額'] || 0);
+    if (!r['年月'] || r['年月'] === 'NaN-NaN') return;
+    if (!m[r['年月']]) m[r['年月']] = 0;
+    if (NON_SPEND.includes(r['類別'] || '')) return;
+    m[r['年月']] += (r['台幣金額'] || 0);
   });
+  return m;
+}
+function monthSaveMap() {
+  const m = {};
+  allData.filter(isSave).forEach(r => { m[r['年月']] = (m[r['年月']] || 0) + (r['台幣金額'] || 0); });
   return m;
 }
 let VND_RATE   = 0.00128; // 預設值，啟動後自動更新
 let USD_RATE   = 32.0;    // 1 USD = 32 TWD 預設值
 const CO_KEYS    = ['公司代墊'];
-const CATEGORIES = ['食','衣','住','行','育','樂','醫療','保險、稅','固定','越南固定','公司代墊','人情往來','金融費用','其他'];
+const SAVE_KEYS  = ['儲蓄'];                 // 儲蓄不是消費
+const NON_SPEND  = [...CO_KEYS, ...SAVE_KEYS];
+const isSave     = r => SAVE_KEYS.includes(r['類別'] || '');
+const CATEGORIES = ['食','衣','住','行','育','樂','醫療','保險、稅','固定','越南固定','公司代墊','人情往來','金融費用','儲蓄','其他'];
 const CURRENCIES = ['TWD','VND','USD'];
 const PAYMENTS   = ['現金','信用卡','轉帳'];
 const CUR_LABEL  = { TWD:'TWD (新台幣)', VND:'VND (越南盾)', USD:'USD (美元)' };
@@ -954,7 +964,7 @@ const PASTEL     = ['#7ec8e3','#f9c784','#a8d8a8','#f9a8d4','#c4b5fd','#fdba74',
 const CAT_COLOR  = {
   '固定':'#7ec8e3', '越南固定':'#f9c784', '保險、稅':'#a8d8a8', '食':'#f9a8d4', '樂':'#c4b5fd', '住':'#fdba74',
   '行':'#86efac', '育':'#fda4af', '其他':'#93c5fd', '醫療':'#fcd34d', '公司代墊':'#94a3b8',
-  '人情往來':'#f87171', '金融費用':'#5eead4', '衣':'#d946ef',
+  '人情往來':'#f87171', '金融費用':'#5eead4', '衣':'#d946ef', '儲蓄':'#fbbf24',
 };
 function catColor(c) { return CAT_COLOR[c] || '#64748b'; }
 function esc(s) {
@@ -1251,8 +1261,10 @@ function renderMonthly() {
   const lbl = `${y}/${String(m).padStart(2,'0')}`;
   const prog = isCur ? `第 ${tDay}/${dim} 天（${pct}%）` : '完整月份';
 
-  const coMask = r => CO_KEYS.includes(r['類別']||'');
-  const coSum  = dfm.filter(coMask).reduce((s,r) => s + r['台幣金額'], 0);
+  const coOnly = r => CO_KEYS.includes(r['類別']||'');
+  const coMask = r => NON_SPEND.includes(r['類別']||'');   // 不算個人消費：公司代墊、儲蓄
+  const coSum  = dfm.filter(coOnly).reduce((s,r) => s + r['台幣金額'], 0);
+  const saveSum = dfm.filter(isSave).reduce((s,r) => s + r['台幣金額'], 0);
   const meSum  = dfm.filter(r => !coMask(r)).reduce((s,r) => s + r['台幣金額'], 0);
   const total  = meSum;
   const dAvg   = tDay ? Math.round(meSum / tDay) : 0;
@@ -1285,7 +1297,7 @@ function renderMonthly() {
   // 每月可運用資金
   const monthBonus = bonusOf(selectedMonth);
   const monthFund = MONTH_FUND;
-  const fundLeft = monthFund - meSum;
+  const fundLeft = monthFund - meSum - saveSum;   // 170,000 含儲蓄
   const daysLeft = isCur ? dim - tDay + 1 : 0;   // 含今天
   const fundSub = isCur
     ? (fundLeft > 0 ? `含今天剩${daysLeft}天 · 每天${fmt(fundLeft / daysLeft)}` : '本月已透支')
@@ -1374,6 +1386,7 @@ function renderMonthly() {
         <div class="mo-card">
           <div class="mo-card-lbl">💰 個人支出</div>
           <div class="mo-card-val">${fmt(meSum)}</div>
+          <div class="mo-card-sub" style="color:#fbbf24">${saveSum ? '🏦 儲蓄 ' + fmt(saveSum) : '本月未儲蓄'}</div>
         </div>
         <div class="mo-card ${fundLeft < 0 ? 'neg' : 'pos'}">
           <div class="mo-card-lbl">💵 ${isCur ? '可用餘額' : (fundLeft < 0 ? '透支' : '結餘')}</div>
@@ -1509,8 +1522,9 @@ function renderTotal() {
   const page = document.getElementById('page-total');
   if (!allData.length) { page.innerHTML = '<div class="empty">📭 尚無資料</div>'; return; }
 
-  const coMask = r => CO_KEYS.includes(r['類別']||'');
-  const coS    = allData.filter(coMask).reduce((s,r) => s + r['台幣金額'], 0);
+  const coOnly = r => CO_KEYS.includes(r['類別']||'');
+  const coMask = r => NON_SPEND.includes(r['類別']||'');
+  const coS    = allData.filter(coOnly).reduce((s,r) => s + r['台幣金額'], 0);
   const meS    = allData.filter(r => !coMask(r)).reduce((s,r) => s + r['台幣金額'], 0);
   const totAll = meS; // 累計總支出 = 個人實支
 
@@ -1519,16 +1533,19 @@ function renderTotal() {
   const catEntries = Object.entries(catMap).sort((a,b) => b[1]-a[1]);
 
   const monthMap = monthSpendMap();
+  const saveMap  = monthSaveMap();
   const monthEntries = Object.entries(monthMap).sort((a,b) => a[0].localeCompare(b[0]));
   const nowD = new Date();
   const nowYM = `${nowD.getFullYear()}-${String(nowD.getMonth()+1).padStart(2,'0')}`;
   const curYear = String(nowD.getFullYear());
   const doneMonths = monthEntries.filter(e => e[0].startsWith(curYear) && e[0] < nowYM);   // 今年已結束的月份
   const yearSpend = monthEntries.filter(e => e[0].startsWith(curYear)).reduce((s, e) => s + e[1], 0);
+  const yearSave  = Object.entries(saveMap).filter(e => e[0].startsWith(curYear)).reduce((s, e) => s + e[1], 0);
+  const saveOf = ym => saveMap[ym] || 0;
   // 每月結餘／透支一律用每月可用資金計算；分紅只加進累計結餘
   const bonusTotal = doneMonths.reduce((s, e) => s + bonusOf(e[0]), 0);
-  const cumSurplus = doneMonths.reduce((s, e) => s + (MONTH_FUND - e[1]), 0) + bonusTotal;
-  const overN = doneMonths.filter(e => e[1] > MONTH_FUND).length;
+  const cumSurplus = doneMonths.reduce((s, e) => s + (MONTH_FUND - e[1] - saveOf(e[0])), 0) + bonusTotal;
+  const overN = doneMonths.filter(e => e[1] + saveOf(e[0]) > MONTH_FUND).length;
   const mLbl = ym => parseInt(ym.split('-')[1]) + '月';
   const doneRange = doneMonths.length ? `${mLbl(doneMonths[0][0])}–${mLbl(doneMonths[doneMonths.length-1][0])}` : '';
 
@@ -1538,6 +1555,7 @@ function renderTotal() {
         <div class="stat-card" style="padding:7px 9px">
           <div class="stat-lbl">💰 今年支出</div>
           <div class="stat-val sm">${fmt(yearSpend)}</div>
+          <div style="font-size:8.5px;color:#fbbf24;margin-top:1px;white-space:nowrap">🏦 今年儲蓄 ${fmt(yearSave)}</div>
         </div>
         <div class="stat-card" style="padding:7px 9px;border-color:${cumSurplus < 0 ? '#991b1b' : '#166534'};background:${cumSurplus < 0 ? '#2a0a0a' : '#052e16'}">
           <div class="stat-lbl" style="color:${cumSurplus < 0 ? '#fca5a5' : '#86efac'}">💵 累計${cumSurplus < 0 ? '透支' : '結餘'}</div>
@@ -1569,7 +1587,7 @@ function renderTotal() {
       <button class="analysis-btn" onclick="openAnalysis()" style="margin:0 auto;flex-shrink:0;padding:6px 16px">🤖 AI 消費分析</button>
 
       <div class="chart-box" style="flex:1;min-height:0;height:auto;margin:0;display:flex;flex-direction:column">
-        <div class="chart-title" style="flex-shrink:0">每月支出 vs 可用 ${fmt(MONTH_FUND)} <span style="color:#f87171">┄</span>　<span style="color:#4ade80">■結餘</span> <span style="color:#f87171">■透支</span> <span style="color:#60a5fa">■本月</span></div>
+        <div class="chart-title" style="flex-shrink:0">每月支出 vs 可用 ${fmt(MONTH_FUND)} <span style="color:#f87171">┄</span>　<span style="color:#fbbf24">■儲蓄</span> <span style="color:#4ade80">■結餘</span> <span style="color:#f87171">■透支</span> <span style="color:#60a5fa">■本月</span></div>
         <div style="flex:1;min-height:0;position:relative"><canvas id="chart-trend"></canvas></div>
       </div>
     </div>
@@ -1593,20 +1611,23 @@ function renderTotal() {
       const isNow = monthEntries.map(e => e[0] === nowYM);
       const vals = monthEntries.map(e => e[1]);
       const funds = monthEntries.map(() => MONTH_FUND);
-      const barColor = vals.map((v, i) => isNow[i] ? '#3b82f6aa' : (v > funds[i] ? '#ef4444' : '#22c55e'));
+      const saves = monthEntries.map(e => saveOf(e[0]));
+      const barColor = vals.map((v, i) => isNow[i] ? '#3b82f6aa' : (v + saves[i] > funds[i] ? '#ef4444' : '#22c55e'));
       // 每根柱子上方標結餘／透支
       const surplusLabels = {
         id: 'surplusLabels',
         afterDatasetsDraw(chart) {
           const { ctx } = chart;
           const meta = chart.getDatasetMeta(0);
+          const metaS = chart.getDatasetMeta(1);
           ctx.save();
           ctx.font = '600 9px "DM Mono", monospace';
           ctx.textAlign = 'center';
           meta.data.forEach((bar, i) => {
-            const left = funds[i] - vals[i];
+            const left = funds[i] - vals[i] - saves[i];
+            const topY = Math.min(bar.y, metaS.data[i] ? metaS.data[i].y : bar.y);
             ctx.fillStyle = isNow[i] ? '#93c5fd' : (left < 0 ? '#f87171' : '#4ade80');
-            ctx.fillText(fmtK(left), bar.x, bar.y - 4);
+            ctx.fillText(fmtK(left), bar.x, topY - 4);
           });
           // 柱子底部標當月支出金額
           ctx.font = '700 9px "DM Mono", monospace';
@@ -1622,9 +1643,10 @@ function renderTotal() {
         data: {
           labels: monthEntries.map(e => mLbl(e[0])),
           datasets: [
-            { type: 'bar', label: '支出', data: vals, backgroundColor: barColor, borderRadius: 3, maxBarThickness: 26, order: 2 },
+            { type: 'bar', label: '支出', data: vals, backgroundColor: barColor, borderRadius: 0, maxBarThickness: 26, order: 2, stack: 'm' },
+            { type: 'bar', label: '儲蓄', data: saves, backgroundColor: '#fbbf24', borderRadius: 3, maxBarThickness: 26, order: 3, stack: 'm' },
             { type: 'line', label: '可用上限', data: vals.map(() => MONTH_FUND), borderColor: '#f87171', borderDash: [6, 4],
-              borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0, fill: false, order: 1 },
+              borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0, fill: false, order: 1, stack: 'limit' },
           ]
         },
         plugins: [surplusLabels],
@@ -1641,8 +1663,8 @@ function renderTotal() {
                 label: (item) => {
                   const i = item.dataIndex, b = bonusOf(monthEntries[i][0]);
                   if (item.datasetIndex !== 0) return '';
-                  const left = funds[i] - item.raw;
-                  return [`支出 NT$ ${fmt(item.raw)}`,
+                  const left = funds[i] - item.raw - saves[i];
+                  return [`支出 NT$ ${fmt(item.raw)}`, ...(saves[i] ? [`儲蓄 NT$ ${fmt(saves[i])}`] : []),
                           `${left < 0 ? '透支' : (isNow[i] ? '剩餘' : '結餘')} NT$ ${fmt(Math.abs(left))}`,
                           ...(b ? [`分紅 NT$ ${fmt(b)}（計入累計結餘）`] : [])];
                 }
@@ -1652,12 +1674,14 @@ function renderTotal() {
           layout: { padding: { top: 14, bottom: 4 } },
           scales: {
             x: {
+              stacked: true,
               ticks: { color: '#94a3b8', font: { size: 11 }, maxRotation: 0 },
               grid: { display: false }
             },
             y: {
+              stacked: true,
               beginAtZero: true,
-              suggestedMax: Math.max(MONTH_FUND, ...vals) * 1.12,
+              suggestedMax: Math.max(MONTH_FUND, ...vals.map((v, i) => v + saves[i])) * 1.12,
               ticks: {
                 color: '#94a3b8', font: { size: 9 },
                 callback: v => v >= 1000 ? Math.round(v/1000) + 'k' : v
@@ -1962,7 +1986,7 @@ function onNameInput(val) {
     return `<div class="autocomplete-item"
       data-name="${h.name.replace(/"/g,'&quot;')}"
       data-cat="${h.category}" data-cur="${cur}" data-pay="${h.payment}"
-      onmousedown="selectACEl(this)" ontouchstart="selectACEl(this)">
+      onmousedown="selectACEl(this, event)" ontouchstart="selectACEl(this, event)">
       <span class="ac-name">${hi}</span>
       <span class="ac-meta">${h.category}<br>${cur} · ${h.payment}</span>
     </div>`;
@@ -1971,13 +1995,18 @@ function onNameInput(val) {
 }
 
 
-function selectACEl(el) {
+let _acPickAt = 0;
+function selectACEl(el, ev) {
+  if (ev && ev.cancelable) ev.preventDefault();   // 取消後續的 click，不會穿透到下面的按鈕
+  _acPickAt = Date.now();
   const name = el.getAttribute('data-name');
   const cat  = el.getAttribute('data-cat');
   const cur  = el.getAttribute('data-cur');
   const pay  = el.getAttribute('data-pay');
   document.getElementById('inp-name').value = name;
+  _acLastVal = name;
   document.getElementById('ac-list').style.display = 'none';
+  updateQuickVis();
   if (cat) selCat = cat;
   if (cur) selCur = cur;
   if (pay) {
@@ -1996,6 +2025,11 @@ function hideAC() {
   }, 150);
 }
 
+// 選完下拉選項後 0.6 秒內的點擊一律擋掉（手指放開時的穿透點擊）
+document.addEventListener('click', e => {
+  if (Date.now() - _acPickAt < 600) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+
 // 點擊列表外任意位置，立即收合 autocomplete
 document.addEventListener('pointerdown', e => {
   const list = document.getElementById('ac-list');
@@ -2008,6 +2042,7 @@ document.addEventListener('pointerdown', e => {
 // 輪詢偵測輸入框值（解決中文輸入法不觸發 oninput 問題）
 let _acLastVal = '';
 function startACWatcher() {
+  setInterval(updateQuickVis, 250);
   setInterval(() => {
     const el = document.getElementById('inp-name');
     if (!el || document.activeElement !== el) return;
@@ -2157,15 +2192,24 @@ function renderQuickItems() {
   });
   _quickItems = Object.values(map).filter(x => x.n >= 2)
     .sort((a, b) => b.n - a.n || b.last - a.last).slice(0, 8);
-  box.style.display = _quickItems.length ? '' : 'none';
+  updateQuickVis();
   box.innerHTML = _quickItems.map((x, i) =>
     `<button type="button" class="quick-chip" onclick="applyQuickItem(${i})"><span class="lr-dot" style="background:${catColor(x.r['類別'])}"></span>${esc(x.name)}</button>`
   ).join('');
 }
 
+function updateQuickVis() {
+  const box = document.getElementById('quick-items');
+  const inp = document.getElementById('inp-name');
+  if (!box || !inp) return;
+  box.style.display = (_quickItems.length && !inp.value.trim()) ? '' : 'none';
+}
+
 function applyQuickItem(i) {
   const x = _quickItems[i];
   if (!x) return;
+  if (document.getElementById('inp-name').value.trim()) return;   // 已經有項目名稱，不覆蓋
+  if (Date.now() - _acPickAt < 600) return;
   const r = x.r;
   document.getElementById('inp-name').value = x.name;
   _acLastVal = x.name;
@@ -2175,6 +2219,7 @@ function applyQuickItem(i) {
   selPay = PAYMENTS.find(k => (r['支付方式'] || '').includes(k)) || '';
   initFormPills();
   updateTWD();
+  updateQuickVis();
   const a = document.getElementById('inp-amt');
   if (!a.value) a.focus();
 }
@@ -2953,7 +2998,7 @@ async function triggerAIScan() {
   "item": "消費項目名稱（簡短）",
   "amount": 數字（金額，不含幣別符號）,
   "currency": "TWD 或 VND 或 USD",
-  "category": "從以下選一：食/衣/住/行/育/樂/醫療/保險、稅/固定/越南固定/公司代墊/人情往來/金融費用/其他（衣服、鞋子、包包、置裝→衣；紅包、白包、送禮、請客→人情往來；利息、手續費、年費→金融費用）",
+  "category": "從以下選一：食/衣/住/行/育/樂/醫療/保險、稅/固定/越南固定/公司代墊/人情往來/金融費用/儲蓄/其他（衣服、鞋子、包包、置裝→衣；紅包、白包、送禮、請客→人情往來；利息、手續費、年費→金融費用）",
   "date": "日期 yyyy-mm-dd 格式，若無法辨識則空字串",
   "note": "補充備註（可空）"
 }`;
@@ -3035,8 +3080,8 @@ async function openAnalysis() {
   try {
     const today = new Date();
     const curYM = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}`;
-    const thisMonth = allData.filter(r => r['年月'] === curYM && !CO_KEYS.includes(r['類別']||''));
-    const last3 = allData.filter(r => r['年月'] < curYM && !CO_KEYS.includes(r['類別']||''));
+    const thisMonth = allData.filter(r => r['年月'] === curYM && !NON_SPEND.includes(r['類別']||''));
+    const last3 = allData.filter(r => r['年月'] < curYM && !NON_SPEND.includes(r['類別']||''));
 
     // 整理資料摘要給 Gemini
     const catSum = {};
@@ -3131,11 +3176,16 @@ async function fetchLatestVersion() {
 
 // 清掉快取與 Service Worker，用新網址重新載入，確保拿到最新的 index.html
 async function hardReload(tag) {
-  try { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } catch(e) {}
+  // 同一個 github.io 網址下還有其他 APP，只清 account-app 自己的
+  try {
+    const ks = await caches.keys();
+    await Promise.all(ks.filter(k => k.startsWith('account-app')).map(k => caches.delete(k)));
+  } catch(e) {}
   try {
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map(r => r.unregister()));
+      const base = new URL('./', location.href).href;
+      await Promise.all(regs.filter(r => r.scope === base).map(r => r.unregister()));
     }
   } catch(e) {}
   location.replace(location.pathname + '?v=' + encodeURIComponent(tag || Date.now()));
@@ -3215,7 +3265,7 @@ async function forceUpdateApp() {
 // ════════════════════════════════════
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js?v=476').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=5111').catch(() => {});
 
     // 強制更新：偵測新版 SW 後立即接管
     navigator.serviceWorker.ready.then(reg => {
