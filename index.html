@@ -824,6 +824,10 @@ textarea { resize: none; height: 64px; }
       <input type="text" id="settings-gemini-key" placeholder="AIzaSy..." autocomplete="off"
         style="width:100%;padding:12px;background:#1e293b;border:1px solid #334155;border-radius:10px;color:#e2e8f0;font-size:13px;box-sizing:border-box;-webkit-text-security:disc">
       <div style="font-size:11px;color:#64748b;margin-top:4px">用於AI辨識和消費分析</div>
+      <label style="font-size:12px;color:#64748b;display:block;margin:10px 0 6px">🤖 Gemini 模型</label>
+      <input type="text" id="settings-gemini-model" placeholder="gemini-3.5-flash" autocomplete="off"
+        style="width:100%;padding:12px;background:#1e293b;border:1px solid #334155;border-radius:10px;color:#e2e8f0;font-size:13px;box-sizing:border-box">
+      <div style="font-size:11px;color:#64748b;margin-top:4px">Google 換新模型時，改這裡就好</div>
     </div>
     <div style="margin-bottom:16px">
       <label style="font-size:12px;color:#64748b;display:block;margin-bottom:6px">🧠 OpenAI API Key</label>
@@ -1002,12 +1006,13 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.12.1';
+const VERSION    = 'v5.12.2';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
 const WEBHOOK    = 'https://script.google.com/macros/s/AKfycbxuzqCQMr2cR0-xnmaP8hWZSTOIVZ41nbD4QdDC0pycbw2qHUdjUAG8185sjkhD4RBY/exec';
 let GEMINI_KEY = localStorage.getItem('gemini_key') || '';
+let GEMINI_MODEL = localStorage.getItem('gemini_model') || 'gemini-3.5-flash';
 let OPENAI_KEY = localStorage.getItem('openai_key') || '';
 const DEFAULT_FUND = 170000;
 let MONTH_FUND = DEFAULT_FUND;
@@ -1508,9 +1513,9 @@ async function scanDeposits(files) {
   try {
     const parts = [{ text: prompt }];
     for (const f of files) parts.push({ inline_data: { mime_type: 'image/jpeg', data: await imgToBase64(f) } });
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`, {
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_KEY}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0 } }),
+      body: JSON.stringify({ contents: [{ parts }] }),
     });
     const data = await resp.json();
     if (data.error) throw new Error(data.error.message || 'Gemini 錯誤');
@@ -3224,6 +3229,7 @@ function fmtDate(dateStr) {
 // ════════════════════════════════════
 function openSettings() {
   document.getElementById('settings-gemini-key').value = localStorage.getItem('gemini_key') || '';
+  document.getElementById('settings-gemini-model').value = GEMINI_MODEL;
   document.getElementById('settings-openai-key').value = localStorage.getItem('openai_key') || '';
   document.getElementById('settings-cloud-name').value = localStorage.getItem('cloudinary_name') || '';
   document.getElementById('settings-upload-preset').value = localStorage.getItem('cloudinary_preset') || '';
@@ -3265,6 +3271,8 @@ function saveSettings() {
 
   const oKey = document.getElementById('settings-openai-key').value.trim();
   if (key) { localStorage.setItem('gemini_key', key); GEMINI_KEY = key; }
+  const gm = document.getElementById('settings-gemini-model').value.trim();
+  if (gm) { GEMINI_MODEL = gm; try { localStorage.setItem('gemini_model', gm); } catch(e) {} }
   if (oKey) { localStorage.setItem('openai_key', oKey); OPENAI_KEY = oKey; }
   if (cloudName) localStorage.setItem('cloudinary_name', cloudName);
   if (uploadPreset) localStorage.setItem('cloudinary_preset', uploadPreset);
@@ -3352,7 +3360,7 @@ async function triggerAIScan() {
 }`;
 
     const resp = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_KEY}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
