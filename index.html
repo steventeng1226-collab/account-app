@@ -77,15 +77,15 @@ html, body {
   background: var(--bg2);
   border-bottom: 1px solid var(--border);
   display: flex; align-items: center;
-  padding: 6px 8px; gap: 4px;
+  padding: 6px 4px; gap: 2px;
   z-index: 99; overflow-x: auto;
 }
 #tabs::-webkit-scrollbar { display: none; }
 .tab-btn {
-  flex: 1; min-width: 64px;
+  flex: 1; min-width: 0;
   background: none; border: none;
   color: var(--text3); font-size: 11px; font-weight: 500;
-  padding: 6px 4px; border-radius: 7px;
+  padding: 6px 1px; border-radius: 7px;
   cursor: pointer; white-space: nowrap;
   font-family: 'Noto Sans TC', sans-serif;
   transition: all .2s;
@@ -234,6 +234,37 @@ canvas { width: 100% !important; }
 .quick-items::-webkit-scrollbar { display: none; }
 .quick-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; background: var(--bg3); border: 1px solid var(--border2); color: var(--text2); border-radius: 20px; padding: 5px 11px; font-size: 12px; font-family: 'Noto Sans TC', sans-serif; cursor: pointer; white-space: nowrap; }
 .quick-chip:active { background: var(--accent2); color: #fff; }
+
+/* ── 儲蓄分頁 ── */
+.sv-cards { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.sv-card { border-radius: 10px; padding: 8px 9px; border: 1px solid var(--border); background: var(--card-bg); min-width: 0; }
+.sv-card .l { font-size: 10px; color: var(--text3); font-weight: 600; white-space: nowrap; }
+.sv-card .v { font-size: 16px; font-weight: 700; font-family: 'DM Mono', monospace; margin-top: 2px; white-space: nowrap; }
+.sv-card .s { font-size: 9px; color: var(--text3); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-card.total { border-color: #a16207; background: #1f1806; }
+.sv-card.total .v { color: #fbbf24; }
+.sv-sec { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 6px; }
+.sv-sec .t { font-size: 13px; font-weight: 700; color: var(--text); }
+.sv-sec .t small { font-size: 10px; color: var(--text3); font-weight: 500; margin-left: 6px; }
+.sv-add { background: transparent; border: 1px solid #a16207; color: #fbbf24; border-radius: 8px; padding: 5px 11px; font-size: 12px; font-weight: 600; font-family: 'Noto Sans TC', sans-serif; cursor: pointer; }
+.dep-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 11px; margin-bottom: 6px; cursor: pointer; }
+.dep-card:active { background: #1e293b; }
+.dep-card.done { opacity: .65; }
+.dep-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.dep-amt { font-size: 15px; font-weight: 700; font-family: 'DM Mono', monospace; color: var(--text); }
+.dep-badge { font-size: 10px; border-radius: 10px; padding: 1px 8px; background: #1e293b; color: #94a3b8; white-space: nowrap; }
+.dep-badge.soon { background: #422006; color: #fbbf24; }
+.dep-line { font-size: 10.5px; color: var(--text3); margin-top: 2px; font-family: 'DM Mono', monospace; }
+.dep-line b { color: #4ade80; font-weight: 600; }
+.sv-preview { font-size: 11px; color: #93c5fd; background: #0f2444; border: 1px solid #1e3a8a; border-radius: 8px; padding: 7px 10px; margin-bottom: 4px; min-height: 18px; line-height: 1.6; }
+.dep-ai-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 4px; border-bottom: 1px solid #1f2937; }
+.dep-ai-row input { margin-top: 3px; width: 18px; height: 18px; flex-shrink: 0; accent-color: #f59e0b; }
+.dep-ai-row .m { flex: 1; min-width: 0; font-size: 12px; color: var(--text); line-height: 1.5; }
+.dep-ai-row .m small { display: block; font-size: 10.5px; color: var(--text3); font-family: 'DM Mono', monospace; }
+.dep-ai-row .tag { font-size: 10px; border-radius: 8px; padding: 0 6px; margin-left: 4px; }
+.dep-ai-row .tag.dup { background: #1e293b; color: #94a3b8; }
+.dep-ai-row .tag.warn { background: #422006; color: #fbbf24; }
+.sv-empty { font-size: 11px; color: var(--text3); text-align: center; padding: 12px 0; border: 1px dashed var(--border2); border-radius: 10px; }
 
 /* ── 未寫入提示列 ── */
 #pending-bar { display: none; position: fixed; left: 0; right: 0; top: calc(var(--header-h) + var(--tab-h)); height: 36px; z-index: 98; background: #450a0a; border-bottom: 1px solid #ef4444; color: #fecaca; font-size: 12px; align-items: center; gap: 8px; padding: 0 12px; }
@@ -623,6 +654,7 @@ textarea { resize: none; height: 64px; }
   <button class="tab-btn" onclick="switchTab('total')">📉 全期</button>
   <button class="tab-btn" onclick="switchTab('list')">📋 清單</button>
   <button class="tab-btn active" onclick="switchTab('add')">✏️ 記帳</button>
+  <button class="tab-btn" onclick="switchTab('savings')">🏦 儲蓄</button>
   <button class="tab-btn" onclick="switchTab('reimburse')">💼 代墊</button>
 </div>
 
@@ -661,6 +693,7 @@ textarea { resize: none; height: 64px; }
   </div>
 
   <!-- 代墊 -->
+  <div class="page" id="page-savings"></div>
   <div class="page" id="page-reimburse">
     <div class="loading"><div class="spinner"></div>載入中...</div>
   </div>
@@ -825,6 +858,61 @@ textarea { resize: none; height: 64px; }
   </div>
 </div>
 
+<input type="file" id="dep-ai-file" accept="image/*" multiple style="display:none" onchange="scanDeposits([...this.files]); this.value=''">
+<div class="modal-overlay" id="dep-ai-modal" style="display:none" onclick="if(event.target===this)closeDepAi()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-title">
+      <span>📷 截圖辨識定存</span>
+      <button class="modal-close" onclick="closeDepAi()">✕</button>
+    </div>
+    <div id="dep-ai-body"></div>
+    <div class="modal-actions" style="grid-template-columns:1fr">
+      <button class="btn-primary" id="dep-ai-save" onclick="saveDepAi()">新增勾選的定存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="sv-modal" style="display:none" onclick="if(event.target===this)closeDepositModal()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-title">
+      <span>🇻🇳 新增越南定存</span>
+      <button class="modal-close" onclick="closeDepositModal()">✕</button>
+    </div>
+    <div class="form-row" style="margin-bottom:12px">
+      <div>
+        <label class="form-label">金額（VND）*</label>
+        <input type="number" id="sv-amt" inputmode="numeric" placeholder="50000000">
+        <div class="amt-hint" id="sv-amt-hint"></div>
+      </div>
+      <div>
+        <label class="form-label">年利率（%）*</label>
+        <input type="number" id="sv-rate" inputmode="decimal" placeholder="8.3" step="0.01">
+      </div>
+    </div>
+    <div class="form-row" style="margin-bottom:12px">
+      <div>
+        <label class="form-label">存入日</label>
+        <input type="date" id="sv-date">
+      </div>
+      <div>
+        <label class="form-label">天期 *</label>
+        <div style="display:flex;gap:6px">
+          <input type="number" id="sv-term" inputmode="numeric" placeholder="12" style="flex:1;min-width:0">
+          <button type="button" class="pill selected" id="sv-unit" onclick="toggleDepUnit()" style="flex-shrink:0">個月</button>
+        </div>
+      </div>
+    </div>
+    <div style="margin-bottom:12px">
+      <label class="form-label">備註（可選）</label>
+      <input type="text" id="sv-note" autocomplete="off" placeholder="例：Indovina Bank">
+    </div>
+    <div class="sv-preview" id="sv-preview"></div>
+    <div class="modal-actions" style="grid-template-columns:1fr">
+      <button class="btn-primary" onclick="saveDeposit()">💾 新增定存</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="edit-modal" style="display:none" onclick="closeModal(event)">
   <div class="modal-box" onclick="event.stopPropagation()">
     <div class="modal-title">
@@ -914,7 +1002,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.11.3';
+const VERSION    = 'v5.12.1';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -1218,7 +1306,7 @@ let currentTab = 'add';
 
 function switchTab(tab) {
   document.querySelectorAll('.tab-btn').forEach((b,i) => {
-    const tabs = ['monthly','total','list','add','reimburse'];
+    const tabs = ['monthly','total','list','add','savings','reimburse'];
     b.classList.toggle('active', tabs[i] === tab);
   });
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
@@ -1233,6 +1321,271 @@ function renderCurrentTab() {
   else if (currentTab === 'total') renderTotal();
   else if (currentTab === 'list') renderList();
   else if (currentTab === 'reimburse') renderReimburse();
+  else if (currentTab === 'savings') renderSavings();
+}
+
+// ════════════════════════════════════
+//  儲蓄分頁：台灣儲蓄（TWD）＋ 越南定存（VND）
+//  越南定存存成一般帳：類別「儲蓄」、幣別 VND，備註「利率8.3% 天期12個月」
+// ════════════════════════════════════
+const isVndRow = r => (r['幣別'] || '').includes('VND');
+const noteOf = r => r['備註（可選：詳細說明或特殊情況）'] || r['備註'] || '';
+
+function depositInfo(r) {
+  const note = noteOf(r) + ' ' + getItemName(r);
+  const rm = note.match(/利率\s*([\d.]+)\s*%/);
+  const tm = note.match(/天期\s*(\d+)\s*(個月|月|天|日)/);
+  const principal = parseFloat(r['金額']) || 0;
+  const start = new Date(r['日期']);
+  const info = { principal, start, rate: rm ? parseFloat(rm[1]) : null, termTxt: '', end: null, days: 0, interest: 0, left: null };
+  if (tm && !isNaN(start)) {
+    const n = parseInt(tm[1], 10), isDay = /天|日/.test(tm[2]);
+    const end = new Date(start);
+    if (isDay) end.setDate(end.getDate() + n); else end.setMonth(end.getMonth() + n);
+    info.end = end;
+    info.termTxt = isDay ? `${n}天` : `${n}M`;
+    info.days = Math.round((end - start) / 86400000);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    info.left = Math.round((end - today) / 86400000);
+  }
+  if (info.rate != null && info.days) info.interest = Math.round(principal * info.rate / 100 * info.days / 365);
+  return info;
+}
+const ymd = d => `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
+
+function renderSavings() {
+  const page = document.getElementById('page-savings');
+  const saves = allData.filter(isSave);
+  const tw = saves.filter(r => !isVndRow(r)).sort((a, b) => new Date(b['日期']) - new Date(a['日期']));
+  const vn = saves.filter(isVndRow);
+  const twSum = tw.reduce((s, r) => s + (r['台幣金額'] || 0), 0);
+  const vnVnd = vn.reduce((s, r) => s + (parseFloat(r['金額']) || 0), 0);
+  const vnTwd = vn.reduce((s, r) => s + (r['台幣金額'] || 0), 0);
+  const deps = vn.map(r => ({ r, ...depositInfo(r) }))
+    .sort((a, b) => (a.end ? a.end : a.start) - (b.end ? b.end : b.start));
+  const interestSum = deps.reduce((s, d) => s + d.interest, 0);
+  const vnTotal = vnVnd + interestSum;
+  const lastTw = tw[0] ? (parseFloat(tw[0]['金額']) || 40000) : 40000;
+
+  const twRows = tw.map(r => `
+    <div class="list-row" data-row="${r['__sheetRow']}" onclick="openEditByRow(this)">
+      <span class="lr-dot" style="background:#fbbf24"></span>
+      <div class="lr-main">
+        <div class="lr-name">${esc(getItemName(r) || '台灣儲蓄')}</div>
+        <div class="lr-meta">${r['__pending'] ? (r['__failed'] ? '<span class="lr-warn">⚠️ 未寫入</span>' : '<span class="lr-wait">⏳ 寫入中</span>') : ''}${fmtDate(r['日期'])}${r['支付方式'] ? ' · ' + esc(r['支付方式']) : ''}</div>
+      </div>
+      <div class="lr-right"><div class="lr-amt">${fmt(r['台幣金額'])}</div></div>
+    </div>`).join('');
+
+  const depCards = deps.map(d => {
+    const done = d.left != null && d.left < 0;
+    const badge = d.left == null ? '<span class="dep-badge">未設天期</span>'
+      : done ? '<span class="dep-badge">已到期</span>'
+      : `<span class="dep-badge${d.left <= 30 ? ' soon' : ''}">剩 ${d.left} 天</span>`;
+    return `<div class="dep-card${done ? ' done' : ''}" data-row="${d.r['__sheetRow']}" onclick="openEditByRow(this)">
+      <div class="dep-top"><span class="dep-amt">₫ ${fmt(d.principal)}</span>${badge}</div>
+      <div class="dep-line">${d.rate != null ? d.rate + '%' : '利率?'}${d.termTxt ? ' · ' + d.termTxt : ''} · ${ymd(d.start)}${d.end ? ' → ' + ymd(d.end) : ''}</div>
+      <div class="dep-line">${d.interest ? `本利和 ₫ ${fmt(d.principal + d.interest)}（利息 <b>+${fmt(d.interest)}</b>）` : '本利和：補上利率和天期後計算'} · ≈NT$ ${fmt(d.r['台幣金額'])}</div>
+    </div>`;
+  }).join('');
+
+  page.innerHTML = `
+    <div class="sv-cards">
+      <div class="sv-card total"><div class="l">🏦 總儲蓄</div><div class="v">${fmt(twSum + vnTwd)}</div><div class="s">台幣約當</div></div>
+      <div class="sv-card"><div class="l">🇹🇼 台灣</div><div class="v">${fmt(twSum)}</div><div class="s">${tw.length} 筆</div></div>
+      <div class="sv-card"><div class="l">🇻🇳 越南</div><div class="v">${fmt(vnTwd)}</div><div class="s">₫ ${fmt(vnVnd)} · ${vn.length} 筆</div></div>
+    </div>
+
+    <div class="sv-sec">
+      <div class="t">🇻🇳 越南定存<small>到期本利和 ₫ ${fmt(vnTotal)}</small></div>
+      <div style="display:flex;gap:6px">
+        <button class="sv-add" onclick="document.getElementById('dep-ai-file').click()">📷 截圖辨識</button>
+        <button class="sv-add" onclick="openDepositModal()">＋ 新增</button>
+      </div>
+    </div>
+    ${depCards || '<div class="sv-empty">還沒有越南定存，按「＋ 新增定存」記一筆</div>'}
+
+    <div class="sv-sec">
+      <div class="t">🇹🇼 台灣儲蓄<small>轉給太太</small></div>
+      <button class="sv-add" onclick="quickTwSaving(${lastTw})">＋ 本月 ${fmt(lastTw)}</button>
+    </div>
+    ${twRows ? `<div class="day-group">${twRows}</div>` : '<div class="sv-empty">還沒有台灣儲蓄</div>'}
+    <div class="list-caption">儲蓄不算消費，但會從每月可用資金扣除</div>
+  `;
+}
+
+function savingPayload(date, item, amt, cur, note) {
+  const ts = new Date().toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' }).replace(/,/, ' ');
+  return {
+    timestamp: ts, date, category: '儲蓄', item, amount: amt,
+    currency: CUR_LABEL[cur] || cur, payment: '轉帳', note,
+    twd: cur === 'VND' ? Math.round(amt * VND_RATE) : Math.round(amt),
+  };
+}
+
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function quickTwSaving(amt) {
+  if (!confirm(`記一筆台灣儲蓄 NT$ ${fmt(amt)}（今天、轉帳）？`)) return;
+  queueTx(savingPayload(todayStr(), '轉給太太儲蓄', amt, 'TWD', ''));
+  showToast('✅ 已記台灣儲蓄', 'ok');
+  renderCurrentTab();
+}
+
+let _depUnit = 'M';
+function toggleDepUnit() {
+  _depUnit = _depUnit === 'M' ? 'D' : 'M';
+  document.getElementById('sv-unit').textContent = _depUnit === 'M' ? '個月' : '天';
+  updateDepPreview();
+}
+function openDepositModal() {
+  ['sv-amt', 'sv-rate', 'sv-term', 'sv-note'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('sv-date').value = todayStr();
+  _depUnit = 'M'; document.getElementById('sv-unit').textContent = '個月';
+  updateDepPreview();
+  document.getElementById('sv-modal').style.display = 'flex';
+}
+function closeDepositModal() { document.getElementById('sv-modal').style.display = 'none'; }
+
+function depForm() {
+  const amt = parseFloat(document.getElementById('sv-amt').value) || 0;
+  const rate = parseFloat(document.getElementById('sv-rate').value);
+  const term = parseInt(document.getElementById('sv-term').value, 10) || 0;
+  const date = document.getElementById('sv-date').value;
+  const extra = document.getElementById('sv-note').value.trim();
+  const note = `利率${isNaN(rate) ? '' : rate}% 天期${term}${_depUnit === 'M' ? '個月' : '天'}` + (extra ? ' ' + extra : '');
+  return { amt, rate, term, date, note };
+}
+function updateDepPreview() {
+  const f = depForm();
+  const hint = document.getElementById('sv-amt-hint');
+  if (hint) hint.textContent = f.amt ? '≈ NT$ ' + fmt(f.amt * VND_RATE) : '';
+  const box = document.getElementById('sv-preview');
+  if (!box) return;
+  if (!f.amt || isNaN(f.rate) || !f.term || !f.date) { box.textContent = '填好金額、利率、天期後會顯示到期日和本利和'; return; }
+  const d = depositInfo({ '金額': f.amt, '日期': f.date, '備註': f.note });
+  box.innerHTML = `到期 ${ymd(d.end)}（${d.days} 天）<br>本利和 ₫ ${fmt(d.principal + d.interest)}　利息 +${fmt(d.interest)}`;
+}
+['input', 'change'].forEach(ev => document.addEventListener(ev, e => {
+  if (e.target && /^sv-(amt|rate|term|date)$/.test(e.target.id)) updateDepPreview();
+}));
+
+// ── 截圖辨識：Gemini 讀定存清單截圖 → 確認 → 批次新增 ──
+let _depAi = [];
+function closeDepAi() { document.getElementById('dep-ai-modal').style.display = 'none'; }
+
+function imgToBase64(file, maxPx = 1600, q = 0.85) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      let w = img.width, h = img.height;
+      if (Math.max(w, h) > maxPx) { const k = maxPx / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(img.src);
+      resolve(cv.toDataURL('image/jpeg', q).split(',')[1]);
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+async function scanDeposits(files) {
+  if (!files || !files.length) return;
+  if (!GEMINI_KEY || GEMINI_KEY.includes('填入')) { showToast('❌ 請先在設定頁填入 Gemini API Key', 'err'); return; }
+  const body = document.getElementById('dep-ai-body');
+  document.getElementById('dep-ai-save').style.display = 'none';
+  body.innerHTML = '<div class="analysis-loading" style="padding:20px 0;text-align:center;color:#93c5fd">🤖 辨識中，請稍候…</div>';
+  document.getElementById('dep-ai-modal').style.display = 'flex';
+
+  const prompt = `這是越南銀行定存清單的截圖（可能有多筆）。請找出每一筆定存，只回傳 JSON 陣列，不要其他文字：
+[{"amount": 本金（越南盾，純數字）, "rate": 年利率（%，數字，例如 8.3）, "start": "存入日 YYYY-MM-DD", "termValue": 天期數字, "termUnit": "M 或 D（13M、12M 寫 M；333 天寫 D）", "maturity": "到期日 YYYY-MM-DD，看不到就空字串"}]
+注意：本金是存入的金額，不是本利和；不要把美元成本、換匯、平衡價當成本金。同一筆不要重複。`;
+
+  try {
+    const parts = [{ text: prompt }];
+    for (const f of files) parts.push({ inline_data: { mime_type: 'image/jpeg', data: await imgToBase64(f) } });
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: 0 } }),
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error.message || 'Gemini 錯誤');
+    const text = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();
+    const arr = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1));
+
+    // 已經記過的（同金額、同存入日）預設不勾
+    const existing = new Set(allData.filter(r => isSave(r) && isVndRow(r))
+      .map(r => (parseFloat(r['金額']) || 0) + '|' + ymd(new Date(r['日期']))));
+    const seen = new Set();
+    _depAi = arr.map(x => {
+      const amt = Math.round(parseFloat(String(x.amount).replace(/[^\d.]/g, '')) || 0);
+      const rate = parseFloat(x.rate);
+      const start = String(x.start || '').slice(0, 10);
+      const n = parseInt(x.termValue, 10) || 0;
+      const unit = /^d/i.test(x.termUnit || '') ? 'D' : 'M';
+      const note = `利率${rate}% 天期${n}${unit === 'M' ? '個月' : '天'}`;
+      const info = depositInfo({ '金額': amt, '日期': start, '備註': note });
+      const key = amt + '|' + (isNaN(info.start) ? '' : ymd(info.start));
+      const dup = existing.has(key) || seen.has(key);
+      seen.add(key);
+      // 用天期算出的到期日跟截圖上的到期日比對
+      const shown = String(x.maturity || '').slice(0, 10);
+      const mismatch = shown && info.end && ymd(info.end) !== shown.replace(/-/g, '/');
+      const valid = amt > 0 && !isNaN(rate) && n > 0 && !isNaN(info.start);
+      return { amt, rate, start, n, unit, note, info, dup, mismatch, shown, valid, on: valid && !dup };
+    });
+    renderDepAi();
+  } catch (e) {
+    body.innerHTML = `<div style="color:#f87171;font-size:12px;padding:12px 0">❌ 辨識失敗：${esc(e.message)}</div>`;
+  }
+}
+
+function renderDepAi() {
+  const body = document.getElementById('dep-ai-body');
+  if (!_depAi.length) { body.innerHTML = '<div class="sv-empty">截圖裡沒有找到定存</div>'; return; }
+  body.innerHTML = _depAi.map((d, i) => `
+    <label class="dep-ai-row">
+      <input type="checkbox" ${d.on ? 'checked' : ''} ${d.valid ? '' : 'disabled'} onchange="_depAi[${i}].on=this.checked;updateDepAiBtn()">
+      <div class="m">₫ ${fmt(d.amt)}　${isNaN(d.rate) ? '利率?' : d.rate + '%'} · ${d.n}${d.unit === 'M' ? 'M' : '天'}
+        ${d.dup ? '<span class="tag dup">已記過</span>' : ''}${d.mismatch ? '<span class="tag warn">到期日不符</span>' : ''}${d.valid ? '' : '<span class="tag warn">資料不完整</span>'}
+        <small>存入 ${d.start || '?'}${d.info.end ? ' → 到期 ' + ymd(d.info.end) : ''}${d.mismatch ? '（截圖 ' + d.shown + '）' : ''}</small>
+        <small>${d.info.interest ? '本利和 ₫ ' + fmt(d.amt + d.info.interest) + ' · ' : ''}≈NT$ ${fmt(d.amt * VND_RATE)}</small>
+      </div>
+    </label>`).join('') +
+    '<div style="font-size:10.5px;color:#64748b;margin-top:8px">請核對金額、利率、存入日；本利和是 App 依天期算的，可對照截圖。</div>';
+  updateDepAiBtn();
+}
+
+function updateDepAiBtn() {
+  const n = _depAi.filter(d => d.on).length;
+  const btn = document.getElementById('dep-ai-save');
+  btn.style.display = '';
+  btn.disabled = !n;
+  btn.textContent = n ? `💾 新增勾選的 ${n} 筆` : '沒有勾選';
+}
+
+function saveDepAi() {
+  const pick = _depAi.filter(d => d.on);
+  if (!pick.length) return;
+  pick.forEach(d => queueTx(savingPayload(d.start, '越南定存', d.amt, 'VND', d.note)));
+  closeDepAi();
+  showToast(`✅ 已新增 ${pick.length} 筆越南定存`, 'ok');
+  renderCurrentTab();
+}
+
+function saveDeposit() {
+  const f = depForm();
+  if (!f.amt) { showToast('❌ 請輸入金額', 'err'); return; }
+  if (isNaN(f.rate)) { showToast('❌ 請輸入利率', 'err'); return; }
+  if (!f.term) { showToast('❌ 請輸入天期', 'err'); return; }
+  queueTx(savingPayload(f.date || todayStr(), '越南定存', f.amt, 'VND', f.note));
+  closeDepositModal();
+  showToast('✅ 已新增越南定存', 'ok');
+  renderCurrentTab();
 }
 
 // ════════════════════════════════════
