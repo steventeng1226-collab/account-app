@@ -264,6 +264,7 @@ canvas { width: 100% !important; }
 .dep-ai-row .tag { font-size: 10px; border-radius: 8px; padding: 0 6px; margin-left: 4px; }
 .dep-ai-row .tag.dup { background: #1e293b; color: #94a3b8; }
 .dep-ai-row .tag.warn { background: #422006; color: #fbbf24; }
+.dep-more { width: 100%; background: transparent; border: 1px dashed #334155; color: #94a3b8; border-radius: 10px; padding: 7px; font-size: 12px; font-family: 'Noto Sans TC', sans-serif; cursor: pointer; margin-bottom: 6px; }
 .sv-empty { font-size: 11px; color: var(--text3); text-align: center; padding: 12px 0; border: 1px dashed var(--border2); border-radius: 10px; }
 
 /* ── 未寫入提示列 ── */
@@ -1006,7 +1007,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.12.2';
+const VERSION    = 'v5.12.3';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -1358,6 +1359,7 @@ function depositInfo(r) {
 }
 const ymd = d => `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
 
+let _depExpanded = false;
 function renderSavings() {
   const page = document.getElementById('page-savings');
   const saves = allData.filter(isSave);
@@ -1366,8 +1368,9 @@ function renderSavings() {
   const twSum = tw.reduce((s, r) => s + (r['台幣金額'] || 0), 0);
   const vnVnd = vn.reduce((s, r) => s + (parseFloat(r['金額']) || 0), 0);
   const vnTwd = vn.reduce((s, r) => s + (r['台幣金額'] || 0), 0);
+  // 最新存入的排前面
   const deps = vn.map(r => ({ r, ...depositInfo(r) }))
-    .sort((a, b) => (a.end ? a.end : a.start) - (b.end ? b.end : b.start));
+    .sort((a, b) => (b.start - a.start) || ((b.r['__sheetRow'] || 0) - (a.r['__sheetRow'] || 0)));
   const interestSum = deps.reduce((s, d) => s + d.interest, 0);
   const vnTotal = vnVnd + interestSum;
   const lastTw = tw[0] ? (parseFloat(tw[0]['金額']) || 40000) : 40000;
@@ -1382,7 +1385,7 @@ function renderSavings() {
       <div class="lr-right"><div class="lr-amt">${fmt(r['台幣金額'])}</div></div>
     </div>`).join('');
 
-  const depCards = deps.map(d => {
+  const depCardHTML = d => {
     const done = d.left != null && d.left < 0;
     const badge = d.left == null ? '<span class="dep-badge">未設天期</span>'
       : done ? '<span class="dep-badge">已到期</span>'
@@ -1392,7 +1395,13 @@ function renderSavings() {
       <div class="dep-line">${d.rate != null ? d.rate + '%' : '利率?'}${d.termTxt ? ' · ' + d.termTxt : ''} · ${ymd(d.start)}${d.end ? ' → ' + ymd(d.end) : ''}</div>
       <div class="dep-line">${d.interest ? `本利和 ₫ ${fmt(d.principal + d.interest)}（利息 <b>+${fmt(d.interest)}</b>）` : '本利和：補上利率和天期後計算'} · ≈NT$ ${fmt(d.r['台幣金額'])}</div>
     </div>`;
-  }).join('');
+  };
+  // 只顯示最近 2 筆，其餘收起
+  const DEP_SHOW = 2;
+  const hiddenN = Math.max(0, deps.length - DEP_SHOW);
+  const depCards = deps.slice(0, DEP_SHOW).map(depCardHTML).join('') +
+    (hiddenN ? (_depExpanded ? deps.slice(DEP_SHOW).map(depCardHTML).join('') : '') +
+      `<button class="dep-more" onclick="_depExpanded=!_depExpanded;renderSavings()">${_depExpanded ? '▲ 收起' : `▼ 展開其他 ${hiddenN} 筆`}</button>` : '');
 
   page.innerHTML = `
     <div class="sv-cards">
