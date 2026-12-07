@@ -809,6 +809,15 @@ textarea { resize: none; height: 64px; }
       <div style="font-size:11px;color:#64748b;margin-top:4px">每月個人支出（不含公司代墊）跟這個金額比，算結餘或透支</div>
     </div>
     <div style="margin-bottom:16px">
+      <label style="font-size:12px;color:#64748b;display:block;margin-bottom:6px">🇻🇳 越南盾記帳匯率（1 TWD = ? VND）</label>
+      <input type="number" id="settings-my-vnd" placeholder="空白＝用市場匯率" inputmode="decimal" min="0" style="width:100%;padding:12px;background:#1e293b;border:1px solid #334155;border-radius:10px;color:#e2e8f0;font-size:15px;box-sizing:border-box">
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <input type="number" id="fx-usd-vnd" placeholder="1 USD = ? VND（銀行）" inputmode="decimal" oninput="calcMyVnd()" style="flex:1;min-width:0;padding:10px;background:#1e293b;border:1px solid #334155;border-radius:10px;color:#e2e8f0;font-size:13px;box-sizing:border-box">
+        <input type="number" id="fx-usd-twd" placeholder="1 USD = ? TWD" inputmode="decimal" oninput="calcMyVnd()" style="flex:1;min-width:0;padding:10px;background:#1e293b;border:1px solid #334155;border-radius:10px;color:#e2e8f0;font-size:13px;box-sizing:border-box">
+      </div>
+      <div id="settings-vnd-hint" style="font-size:11px;color:#64748b;margin-top:4px"></div>
+    </div>
+    <div style="margin-bottom:16px">
       <label style="font-size:12px;color:#64748b;display:block;margin-bottom:6px">💳 信用卡結帳日（每月幾號）</label>
       <input type="number" id="settings-card-cutoff" placeholder="例：20（空白＝依自然月）" inputmode="numeric" min="1" max="31"
         style="width:100%;padding:12px;background:#1e293b;border:1px solid #334155;border-radius:10px;color:#e2e8f0;font-size:15px;box-sizing:border-box">
@@ -1007,7 +1016,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.12.3';
+const VERSION    = 'v5.13.0';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -1044,6 +1053,9 @@ function monthSaveMap() {
   return m;
 }
 let VND_RATE   = 0.00128; // 預設值，啟動後自動更新
+// 自己實際換匯的匯率（1 TWD = ? VND）；有填就用它記帳，不用市場匯率
+let MY_VND = 0;
+try { const s = localStorage.getItem('my_vnd_rate'); MY_VND = s === null ? 780 : (parseFloat(s) || 0); } catch(e) { MY_VND = 780; }
 let USD_RATE   = 32.0;    // 1 USD = 32 TWD 預設值
 const CO_KEYS    = ['公司代墊'];
 const SAVE_KEYS  = ['儲蓄'];                 // 儲蓄不是消費
@@ -1072,6 +1084,7 @@ let charts = {};
 // ════════════════════════════════════
 //  即時匯率
 // ════════════════════════════════════
+let MARKET_VND = 0;
 async function fetchExchangeRate() {
   const rateEl = document.getElementById('rate-badge');
 
@@ -1102,7 +1115,11 @@ async function fetchExchangeRate() {
     d => d.twd && d.twd.vnd
   );
 
-  if (rate) {
+  MARKET_VND = rate || 0;
+  if (MY_VND > 0) {
+    VND_RATE = 1 / MY_VND;
+    if (rateEl) rateEl.textContent = `1 TWD=${Math.round(MY_VND)} VND`;
+  } else if (rate) {
     VND_RATE = 1 / rate;
     if (rateEl) rateEl.textContent = `1 TWD≈${Math.round(rate)} VND`;
   } else {
@@ -3244,6 +3261,9 @@ function openSettings() {
   document.getElementById('settings-upload-preset').value = localStorage.getItem('cloudinary_preset') || '';
   document.getElementById('settings-month-fund').value = MONTH_FUND;
   document.getElementById('settings-card-cutoff').value = CARD_CUTOFF || '';
+  document.getElementById('settings-my-vnd').value = MY_VND || '';
+  document.getElementById('fx-usd-vnd').value = ''; document.getElementById('fx-usd-twd').value = '';
+  document.getElementById('settings-vnd-hint').textContent = '新記的越南盾帳用這個換台幣；換匯後填銀行的 USD→VND 和 USD→TWD 會自動算' + (MARKET_VND ? `（市場價 ${Math.round(MARKET_VND)}）` : '');
   const sv = document.getElementById('settings-ver'); if (sv) sv.textContent = VERSION;
   renderBonusEditor();
   document.getElementById('settings-modal').style.display = 'flex';
@@ -3267,6 +3287,11 @@ function addBonusRow() {
   document.getElementById('bonus-editor').insertAdjacentHTML('beforeend', bonusRowHTML({ ym, amt: '' }));
   const amts = document.querySelectorAll('#bonus-editor .b-amt');
   amts[amts.length - 1].focus();
+}
+
+function calcMyVnd() {
+  const v = parseFloat(document.getElementById('fx-usd-vnd').value), t = parseFloat(document.getElementById('fx-usd-twd').value);
+  if (v > 0 && t > 0) document.getElementById('settings-my-vnd').value = Math.round(v / t * 10) / 10;
 }
 
 function closeSettings() {
@@ -3293,6 +3318,12 @@ function saveSettings() {
   const cut = parseInt(document.getElementById('settings-card-cutoff').value, 10);
   CARD_CUTOFF = (cut >= 1 && cut <= 31) ? cut : 0;
   try { localStorage.setItem('card_cutoff', String(CARD_CUTOFF)); } catch(e) {}
+  const mv = parseFloat(document.getElementById('settings-my-vnd').value);
+  MY_VND = mv > 0 ? mv : 0;
+  try { localStorage.setItem('my_vnd_rate', MY_VND ? String(MY_VND) : ''); } catch(e) {}
+  const rb = document.getElementById('rate-badge');
+  if (MY_VND) { VND_RATE = 1 / MY_VND; if (rb) rb.textContent = `1 TWD=${Math.round(MY_VND)} VND`; }
+  else if (MARKET_VND) { VND_RATE = 1 / MARKET_VND; if (rb) rb.textContent = `1 TWD≈${Math.round(MARKET_VND)} VND`; }
   BONUS_LIST = [...document.querySelectorAll('#bonus-editor .bonus-row')].map(row => ({
     ym:  row.querySelector('.b-ym').value,
     amt: Math.round(parseFloat(row.querySelector('.b-amt').value) || 0),
