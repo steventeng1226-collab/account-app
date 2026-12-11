@@ -246,6 +246,12 @@ canvas { width: 100% !important; }
 .sv-sec { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 6px; }
 .sv-sec .t { font-size: 13px; font-weight: 700; color: var(--text); }
 .sv-sec .t small { font-size: 10px; color: var(--text3); font-weight: 500; margin-left: 6px; }
+.sv-sec .t { cursor: pointer; min-width: 0; flex: 1; -webkit-tap-highlight-color: transparent; }
+.sv-sec .t .car { display: inline-block; width: 12px; font-size: 10px; color: #64748b; transition: transform .15s; }
+.sv-sec .t .car.open { transform: rotate(90deg); }
+.sv-sec .t .sum { display: block; font-size: 11px; color: #94a3b8; font-weight: 500; margin: 2px 0 0 12px; font-family: 'DM Mono', monospace; }
+.sv-sec .t .sum b { color: var(--text); font-weight: 600; }
+.sv-sec .t .sum .up { color: #f87171; } .sv-sec .t .sum .dn { color: #4ade80; }
 .sv-add { background: transparent; border: 1px solid #a16207; color: #fbbf24; border-radius: 8px; padding: 5px 11px; font-size: 12px; font-weight: 600; font-family: 'Noto Sans TC', sans-serif; cursor: pointer; }
 .dep-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 11px; margin-bottom: 6px; cursor: pointer; }
 .dep-card:active { background: #1e293b; }
@@ -1089,7 +1095,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.14.1';
+const VERSION    = 'v5.14.2';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -1637,22 +1643,23 @@ function saveEtfAi() {
 }
 
 function etfSectionHTML(twSum) {
-  const head = `<div class="sv-sec">
-      <div class="t">📈 台股 ETF<small>太太用台灣儲蓄買的</small></div>
+  const head = sum => `<div class="sv-sec">
+      ${svTitle('etf', '📈 台股 ETF', sum)}
       <div style="display:flex;gap:6px">
         <button class="sv-add" onclick="document.getElementById('etf-ai-file').click()">📷 截圖辨識</button>
         <button class="sv-add" onclick="openEtfModal()">＋ 買進</button>
       </div>
     </div>`;
-  if (!ETF_LIST.length) return head + '<div class="sv-empty">還沒有 ETF，按「＋ 買進」記一筆</div>';
+  if (!ETF_LIST.length) return head('太太用台灣儲蓄買的') + (SV_OPEN.etf ? '<div class="sv-empty">還沒有 ETF，按「＋ 買進」記一筆</div>' : '');
   const bySym = {};
   ETF_LIST.forEach(x => { (bySym[x.sym] = bySym[x.sym] || { sym: x.sym, name: '', shares: 0, cost: 0 }); const g = bySym[x.sym]; g.name = x.name || g.name; g.shares += etfShares(x); g.cost += etfCost(x); });
-  let costAll = 0;
+  let costAll = 0, mvAll = 0, mvOk = true, lotsAll = 0;
   const sums = Object.values(bySym).map(g => {
     costAll += g.cost;
     const q = ETF_QUOTES[g.sym];
     const mv = q ? Math.round(q.price * g.shares) : null;
     const pl = mv != null ? mv - g.cost : null;
+    lotsAll += g.shares / 1000; if (mv != null) mvAll += mv; else mvOk = false;
     const t = q ? new Date(q.time) : null;
     const tTxt = t ? `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}${q.manual ? ' 手動' : ''}` : '點此填股價';
     return `<div class="etf-sum">
@@ -1674,10 +1681,19 @@ function etfSectionHTML(twSum) {
   const leftTxt = left >= 0
     ? `台灣儲蓄 <b>${fmt(twSum)}</b> − ETF 成本 <b>${fmt(costAll)}</b> ＝ 還沒投入 <b>${fmt(left)}</b>`
     : `ETF 成本 <b>${fmt(costAll)}</b> 比台灣儲蓄 <b>${fmt(twSum)}</b> 多 <b style="color:#fbbf24">${fmt(-left)}</b>（用了其他的錢）`;
-  return head + sums + list + `<div class="etf-left">${leftTxt}</div>`;
+  const plAll = mvAll - costAll;
+  const sumTxt = mvOk
+    ? `${fmt(lotsAll)} 張 · 市值 <b>${fmt(mvAll)}</b> · <span class="${plAll > 0 ? 'up' : plAll < 0 ? 'dn' : ''}">${plAll > 0 ? '+' : ''}${fmt(plAll)}</span>`
+    : `${fmt(lotsAll)} 張 · 成本 <b>${fmt(costAll)}</b>`;
+  return head(sumTxt) + (SV_OPEN.etf ? sums + list + `<div class="etf-left">${leftTxt}</div>` : '');
 }
 
-let _depExpanded = false;
+let _depExpanded = false, _twExpanded = false;
+let SV_OPEN = { vn: false, tw: false, etf: false };
+try { Object.assign(SV_OPEN, JSON.parse(localStorage.getItem('sv_open') || '{}')); } catch(e) {}
+function svToggle(k) { SV_OPEN[k] = !SV_OPEN[k]; try { localStorage.setItem('sv_open', JSON.stringify(SV_OPEN)); } catch(e) {} renderSavings(); }
+const svTitle = (k, label, sum) => `<div class="t" onclick="svToggle('${k}')"><span class="car${SV_OPEN[k] ? ' open' : ''}">▶</span>${label}<span class="sum">${sum}</span></div>`;
+
 function renderSavings() {
   const page = document.getElementById('page-savings');
   const saves = allData.filter(isSave);
@@ -1693,7 +1709,9 @@ function renderSavings() {
   const vnTotal = vnVnd + interestSum;
   const lastTw = tw[0] ? (parseFloat(tw[0]['金額']) || 40000) : 40000;
 
-  const twRows = tw.map(r => `
+  const twHid = Math.max(0, tw.length - 2);
+  const twMore = twHid ? `<button class="dep-more" style="margin-top:6px" onclick="_twExpanded=!_twExpanded;renderSavings()">${_twExpanded ? '▲ 收起' : `▼ 展開其他 ${twHid} 筆`}</button>` : '';
+  const twRows = (_twExpanded ? tw : tw.slice(0, 2)).map(r => `
     <div class="list-row" data-row="${r['__sheetRow']}" onclick="openEditByRow(this)">
       <span class="lr-dot" style="background:#fbbf24"></span>
       <div class="lr-main">
@@ -1729,19 +1747,19 @@ function renderSavings() {
     </div>
 
     <div class="sv-sec">
-      <div class="t">🇻🇳 越南定存<small>到期本利和 ₫ ${fmt(vnTotal)}</small></div>
+      ${svTitle('vn', '🇻🇳 越南定存', `${deps.length} 筆 · 到期 ₫ <b>${fmt(vnTotal)}</b>`)}
       <div style="display:flex;gap:6px">
         <button class="sv-add" onclick="document.getElementById('dep-ai-file').click()">📷 截圖辨識</button>
         <button class="sv-add" onclick="openDepositModal()">＋ 新增</button>
       </div>
     </div>
-    ${depCards || '<div class="sv-empty">還沒有越南定存，按「＋ 新增定存」記一筆</div>'}
+    ${SV_OPEN.vn ? (depCards || '<div class="sv-empty">還沒有越南定存，按「＋ 新增」記一筆</div>') : ''}
 
     <div class="sv-sec">
-      <div class="t">🇹🇼 台灣儲蓄<small>轉給太太</small></div>
+      ${svTitle('tw', '🇹🇼 台灣儲蓄', `${tw.length} 筆 · 累計 NT$ <b>${fmt(twSum)}</b>`)}
       <button class="sv-add" onclick="quickTwSaving(${lastTw})">＋ 本月 ${fmt(lastTw)}</button>
     </div>
-    ${twRows ? `<div class="day-group">${twRows}</div>` : '<div class="sv-empty">還沒有台灣儲蓄</div>'}
+    ${SV_OPEN.tw ? (twRows ? `<div class="day-group">${twRows}</div>` + twMore : '<div class="sv-empty">還沒有台灣儲蓄</div>') : ''}
 
     ${etfSectionHTML(twSum)}
     <div class="list-caption">儲蓄不算消費，但會從每月可用資金扣除</div>
