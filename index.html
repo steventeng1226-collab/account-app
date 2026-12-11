@@ -885,6 +885,19 @@ textarea { resize: none; height: 64px; }
   </div>
 </div>
 
+<input type="file" id="etf-ai-file" accept="image/*" multiple style="display:none" onchange="scanEtf([...this.files]); this.value=''">
+<div class="modal-overlay" id="etf-ai-modal" style="display:none" onclick="if(event.target===this)closeEtfAi()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-title">
+      <span>📷 截圖辨識 ETF</span>
+      <button class="modal-close" onclick="closeEtfAi()">✕</button>
+    </div>
+    <div id="etf-ai-body"></div>
+    <div class="modal-actions" style="grid-template-columns:1fr">
+      <button class="btn-primary" id="etf-ai-save" onclick="saveEtfAi()">新增勾選的紀錄</button>
+    </div>
+  </div>
+</div>
 <input type="file" id="dep-ai-file" accept="image/*" multiple style="display:none" onchange="scanDeposits([...this.files]); this.value=''">
 <div class="modal-overlay" id="dep-ai-modal" style="display:none" onclick="if(event.target===this)closeDepAi()">
   <div class="modal-box" onclick="event.stopPropagation()">
@@ -1076,7 +1089,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.14.0';
+const VERSION    = 'v5.14.1';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -1541,10 +1554,95 @@ function deleteEtf() {
   closeEtfModal(); renderSavings(); etfPush();
 }
 
+// ── 截圖辨識：券商成交明細 → 確認 → 新增 ──
+let _etfAi = [];
+function closeEtfAi() { document.getElementById('etf-ai-modal').style.display = 'none'; }
+async function scanEtf(files) {
+  if (!files || !files.length) return;
+  if (!GEMINI_KEY || GEMINI_KEY.includes('填入')) { showToast('❌ 請先在設定頁填入 Gemini API Key', 'err'); return; }
+  const body = document.getElementById('etf-ai-body');
+  document.getElementById('etf-ai-save').style.display = 'none';
+  body.innerHTML = '<div class="analysis-loading" style="padding:20px 0;text-align:center;color:#93c5fd">🤖 辨識中，請稍候…</div>';
+  document.getElementById('etf-ai-modal').style.display = 'flex';
+  const prompt = `這是台灣券商 App 的股票／ETF 成交明細截圖（可能有多筆）。請找出每一筆「買進」成交，只回傳 JSON 陣列，不要其他文字：
+[{"date": "成交日 YYYY-MM-DD（只有月/日就用 ${new Date().getFullYear()} 年）", "sym": "股票代號，截圖上沒有就空字串", "name": "股票名稱", "price": 成交價（數字）, "shares": 股數（數字，1 張＝1000 股）, "fee": 手續費（數字，看不到就 null）, "cost": 持有成本或應付金額（正數，看不到就 null）}]
+注意：賣出不要列；日期可能被拆成兩行（例如 2026/ 和 12/11）；同一筆不要重複。`;
+  try {
+    const parts = [{ text: prompt }];
+    for (const f of files) parts.push({ inline_data: { mime_type: 'image/jpeg', data: await imgToBase64(f) } });
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_KEY}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts }] }),
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error.message || 'Gemini 錯誤');
+    const text = (data.candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/```json|```/g, '').trim();
+    const arr = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1));
+    const num = v => parseFloat(String(v ?? '').replace(/[^\d.]/g, ''));
+    const key = x => `${x.date}|${x.price}|${x.lots}`;
+    const existing = new Set(ETF_LIST.map(x => key({ date: x.date, price: +x.price, lots: +x.lots })));
+    const seen = new Set();
+    _etfAi = arr.map(x => {
+      const name = String(x.name || '').trim();
+      let sym = String(x.sym || '').trim().toUpperCase();
+      if (!sym) {
+        const hit = ETF_LIST.find(e => e.name && name && (e.name === name || name.includes(e.name)));
+        sym = hit ? hit.sym : (Object.entries(ETF_NAMES).find(([, n]) => n === name) || [''])[0];
+      }
+      const price = num(x.price), shares = num(x.shares);
+      const lots = Math.round(shares) / 1000;
+      const date = String(x.date || '').slice(0, 10);
+      let fee = num(x.fee);
+      const cost = num(x.cost);
+      if (isNaN(fee)) fee = !isNaN(cost) && cost > 0 ? Math.max(0, Math.round(cost - price * shares)) : etfAutoFee(price, lots);
+      const rec = { date, sym, name: name || ETF_NAMES[sym] || '', lots, price, fee: Math.round(fee) };
+      const k = key(rec), dup = existing.has(k) || seen.has(k);
+      seen.add(k);
+      const valid = !!sym && price > 0 && lots > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date);
+      return { rec, dup, valid, cost: Math.round(price * shares + rec.fee), on: valid && !dup };
+    });
+    renderEtfAi();
+  } catch (e) {
+    body.innerHTML = `<div style="color:#f87171;font-size:12px;padding:12px 0">❌ 辨識失敗：${esc(e.message)}</div>`;
+  }
+}
+function renderEtfAi() {
+  const body = document.getElementById('etf-ai-body');
+  if (!_etfAi.length) { body.innerHTML = '<div class="sv-empty">截圖裡沒有找到買進紀錄</div>'; return; }
+  body.innerHTML = _etfAi.map((d, i) => `
+    <label class="dep-ai-row">
+      <input type="checkbox" ${d.on ? 'checked' : ''} ${d.valid ? '' : 'disabled'} onchange="_etfAi[${i}].on=this.checked;updateEtfAiBtn()">
+      <div class="m">${esc(d.rec.sym || '代號?')} ${esc(d.rec.name)}　${fmt(d.rec.lots)} 張 @ ${d.rec.price}
+        ${d.dup ? '<span class="tag dup">已記過</span>' : ''}${d.valid ? '' : '<span class="tag warn">' + (d.rec.sym ? '資料不完整' : '缺代號，請手動新增') + '</span>'}
+        <small>${d.rec.date || '日期?'} · 手續費 ${fmt(d.rec.fee)} · 成本 NT$ ${fmt(d.cost)}</small>
+      </div>
+    </label>`).join('') +
+    '<div style="font-size:10.5px;color:#64748b;margin-top:8px">請核對張數、成交價、手續費；新增後點紀錄可以修改。</div>';
+  updateEtfAiBtn();
+}
+function updateEtfAiBtn() {
+  const n = _etfAi.filter(d => d.on).length;
+  const btn = document.getElementById('etf-ai-save');
+  btn.style.display = ''; btn.disabled = !n;
+  btn.textContent = n ? `💾 新增勾選的 ${n} 筆` : '沒有勾選';
+}
+function saveEtfAi() {
+  const pick = _etfAi.filter(d => d.on);
+  if (!pick.length) return;
+  pick.forEach((d, i) => ETF_LIST.push({ id: 'e' + Date.now() + i, ...d.rec }));
+  ETF_LIST.sort((a, b) => a.date.localeCompare(b.date));
+  closeEtfAi(); renderSavings();
+  showToast(`✅ 已新增 ${pick.length} 筆 ETF`, 'ok');
+  etfPush().then(() => etfSync(true));
+}
+
 function etfSectionHTML(twSum) {
   const head = `<div class="sv-sec">
       <div class="t">📈 台股 ETF<small>太太用台灣儲蓄買的</small></div>
-      <button class="sv-add" onclick="openEtfModal()">＋ 買進</button>
+      <div style="display:flex;gap:6px">
+        <button class="sv-add" onclick="document.getElementById('etf-ai-file').click()">📷 截圖辨識</button>
+        <button class="sv-add" onclick="openEtfModal()">＋ 買進</button>
+      </div>
     </div>`;
   if (!ETF_LIST.length) return head + '<div class="sv-empty">還沒有 ETF，按「＋ 買進」記一筆</div>';
   const bySym = {};
