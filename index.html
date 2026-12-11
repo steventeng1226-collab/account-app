@@ -1098,7 +1098,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.14.4';
+const VERSION    = 'v5.14.5';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -1659,26 +1659,30 @@ function etfPart(twSum) {
     costAll += g.cost;
     const q = ETF_QUOTES[g.sym];
     const mv = q ? Math.round(q.price * g.shares) : null;
-    const pl = mv != null ? mv - g.cost : null;
+    // 跟券商一樣：損益扣掉賣出手續費（0.1425%，最低 20）＋證交稅（ETF 0.1%、股票 0.3%）
+    const taxR = /^00/.test(g.sym) ? 0.001 : 0.003;
+    const sellCost = mv != null ? Math.max(20, Math.floor(mv * 0.001425)) + Math.floor(mv * taxR) : 0;
+    const pl = mv != null ? mv - sellCost - g.cost : null;
+    const plPct = pl != null && g.cost ? pl / g.cost * 100 : null;
+    const be = g.shares ? g.cost / (g.shares * (1 - 0.001425 - taxR)) : 0;   // 損益平衡點
     lotsAll += g.shares / 1000; if (mv != null) mvAll += mv; else mvOk = false;
     const t = q ? new Date(q.time) : null;
     const tTxt = t ? `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}${q.manual ? ' 手動' : ''}` : '點此填股價';
     const avg = g.shares ? g.cost / g.shares : 0;             // 均價（含手續費）
-    const diff = q && avg ? (q.price - avg) / avg * 100 : null;
     const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
     const sg = v => (v > 0 ? '+' : '') ;
     briefs.push(`${esc(g.sym)} ${esc(g.name || ETF_NAMES[g.sym] || '')} · <b>${fmt(g.shares / 1000)}</b> 張 · 均價 <b>${avg.toFixed(2)}</b>` +
-      (q ? ` · 現價 ${(+q.price).toFixed(2)} <span class="${cls(diff)}">${sg(diff)}${diff.toFixed(1)}%</span>` : ''));
+      (q ? ` · 現價 ${(+q.price).toFixed(2)} <span class="${cls(pl)}">${sg(pl)}${fmt(pl)}（${sg(pl)}${plPct.toFixed(2)}%）</span>` : ''));
     return `<div class="etf-sum">
       <div class="h"><span class="nm">${esc(g.sym)} ${esc(g.name || ETF_NAMES[g.sym] || '')} · ${fmt(g.shares / 1000)} 張</span>
         <span class="px" onclick="setEtfPrice('${esc(g.sym)}')"><small>${tTxt}</small></span></div>
       <div class="g">
         <div>均價<b>${avg.toFixed(2)}</b></div>
         <div onclick="setEtfPrice('${esc(g.sym)}')" style="cursor:pointer">現價<b style="color:#fbbf24">${q ? (+q.price).toFixed(2) : '—'}</b></div>
-        <div>差異<b class="${cls(diff)}">${diff != null ? sg(diff) + diff.toFixed(2) + '%' : '—'}</b></div>
         <div>損益<b class="${cls(pl)}">${pl != null ? sg(pl) + fmt(pl) : '—'}</b></div>
+        <div>報酬率<b class="${cls(pl)}">${plPct != null ? sg(pl) + plPct.toFixed(2) + '%' : '—'}</b></div>
       </div>
-      <div class="ft">成本 ${fmt(g.cost)} → 市值 ${mv != null ? fmt(mv) : '—'}</div>
+      <div class="ft">成本 ${fmt(g.cost)} → 市值 ${mv != null ? fmt(mv) : '—'} · 損益平衡點 ${be.toFixed(2)}</div>
     </div>`;
   }).join('');
   const rows = [...ETF_LIST].reverse();
