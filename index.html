@@ -273,6 +273,8 @@ canvas { width: 100% !important; }
 .etf-sum .g b.up { color: #f87171; } .etf-sum .g b.dn { color: #4ade80; }
 .etf-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 11px; font-size: 12px; color: var(--text2, #cbd5e1); border-bottom: 1px solid #1f2937; cursor: pointer; }
 .etf-row span:last-child { font-family: 'DM Mono', monospace; color: var(--text); }
+.sv-sub { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 12px 0 6px; font-size: 12px; color: #94a3b8; font-weight: 600; }
+.sv-sub .sv-add { padding: 4px 10px; font-size: 11.5px; }
 .etf-left { font-size: 11px; color: #94a3b8; padding: 6px 2px 2px; line-height: 1.5; }
 .etf-left b { font-family: 'DM Mono', monospace; color: var(--text); }
 .sv-preview { font-size: 11px; color: #93c5fd; background: #0f2444; border: 1px solid #1e3a8a; border-radius: 8px; padding: 7px 10px; margin-bottom: 4px; min-height: 18px; line-height: 1.6; }
@@ -1095,7 +1097,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.14.2';
+const VERSION    = 'v5.14.3';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -1642,15 +1644,12 @@ function saveEtfAi() {
   etfPush().then(() => etfSync(true));
 }
 
-function etfSectionHTML(twSum) {
-  const head = sum => `<div class="sv-sec">
-      ${svTitle('etf', '📈 台股 ETF', sum)}
-      <div style="display:flex;gap:6px">
-        <button class="sv-add" onclick="document.getElementById('etf-ai-file').click()">📷 截圖辨識</button>
-        <button class="sv-add" onclick="openEtfModal()">＋ 買進</button>
-      </div>
-    </div>`;
-  if (!ETF_LIST.length) return head('太太用台灣儲蓄買的') + (SV_OPEN.etf ? '<div class="sv-empty">還沒有 ETF，按「＋ 買進」記一筆</div>' : '');
+// ETF 是台灣儲蓄買的：放在台灣儲蓄裡面，不另外加總
+function etfPart(twSum) {
+  const sub = `<div class="sv-sub"><span>📈 台股 ETF</span><div style="display:flex;gap:6px">
+      <button class="sv-add" onclick="document.getElementById('etf-ai-file').click()">📷 截圖辨識</button>
+      <button class="sv-add" onclick="openEtfModal()">＋ 買進</button></div></div>`;
+  if (!ETF_LIST.length) return { n: 0, cost: 0, value: 0, pl: 0, html: sub + '<div class="sv-empty">還沒有 ETF，按「＋ 買進」記一筆</div>' };
   const bySym = {};
   ETF_LIST.forEach(x => { (bySym[x.sym] = bySym[x.sym] || { sym: x.sym, name: '', shares: 0, cost: 0 }); const g = bySym[x.sym]; g.name = x.name || g.name; g.shares += etfShares(x); g.cost += etfCost(x); });
   let costAll = 0, mvAll = 0, mvOk = true, lotsAll = 0;
@@ -1679,13 +1678,10 @@ function etfSectionHTML(twSum) {
     (hid ? `<button class="dep-more" onclick="_etfExpanded=!_etfExpanded;renderSavings()">${_etfExpanded ? '▲ 收起' : `▼ 展開其他 ${hid} 筆`}</button>` : '');
   const left = twSum - costAll;
   const leftTxt = left >= 0
-    ? `台灣儲蓄 <b>${fmt(twSum)}</b> − ETF 成本 <b>${fmt(costAll)}</b> ＝ 還沒投入 <b>${fmt(left)}</b>`
-    : `ETF 成本 <b>${fmt(costAll)}</b> 比台灣儲蓄 <b>${fmt(twSum)}</b> 多 <b style="color:#fbbf24">${fmt(-left)}</b>（用了其他的錢）`;
-  const plAll = mvAll - costAll;
-  const sumTxt = mvOk
-    ? `${fmt(lotsAll)} 張 · 市值 <b>${fmt(mvAll)}</b> · <span class="${plAll > 0 ? 'up' : plAll < 0 ? 'dn' : ''}">${plAll > 0 ? '+' : ''}${fmt(plAll)}</span>`
-    : `${fmt(lotsAll)} 張 · 成本 <b>${fmt(costAll)}</b>`;
-  return head(sumTxt) + (SV_OPEN.etf ? sums + list + `<div class="etf-left">${leftTxt}</div>` : '');
+    ? `轉入 <b>${fmt(twSum)}</b> − ETF 成本 <b>${fmt(costAll)}</b> ＝ 現金 <b>${fmt(left)}</b>`
+    : `ETF 成本 <b>${fmt(costAll)}</b> 比轉入 <b>${fmt(twSum)}</b> 多 <b style="color:#fbbf24">${fmt(-left)}</b>（用了其他的錢）`;
+  const value = mvOk ? mvAll : costAll;   // 沒股價時用成本
+  return { n: ETF_LIST.length, cost: costAll, value, pl: mvOk ? mvAll - costAll : null, html: sub + sums + list + `<div class="etf-left">${leftTxt}</div>` };
 }
 
 let _depExpanded = false, _twExpanded = false;
@@ -1739,10 +1735,17 @@ function renderSavings() {
     (hiddenN ? (_depExpanded ? deps.slice(DEP_SHOW).map(depCardHTML).join('') : '') +
       `<button class="dep-more" onclick="_depExpanded=!_depExpanded;renderSavings()">${_depExpanded ? '▲ 收起' : `▼ 展開其他 ${hiddenN} 筆`}</button>` : '');
 
+  // 台灣儲蓄現值＝現金（轉入−ETF 成本）＋ETF 市值
+  const etf = etfPart(twSum);
+  const twCash = twSum - etf.cost;
+  const twNow = twCash + etf.value;
+  const twSumTxt = etf.n
+    ? `現值 <b>${fmt(twNow)}</b> · ETF ${fmt(etf.value)} · 現金 ${fmt(twCash)}`
+    : `${tw.length} 筆 · 累計 NT$ <b>${fmt(twSum)}</b>`;
   page.innerHTML = `
     <div class="sv-cards">
-      <div class="sv-card total"><div class="l">🏦 總儲蓄</div><div class="v">${fmt(twSum + vnTwd)}</div><div class="s">台幣約當</div></div>
-      <div class="sv-card"><div class="l">🇹🇼 台灣</div><div class="v">${fmt(twSum)}</div><div class="s">${tw.length} 筆</div></div>
+      <div class="sv-card total"><div class="l">🏦 總儲蓄</div><div class="v">${fmt(twNow + vnTwd)}</div><div class="s">台幣約當</div></div>
+      <div class="sv-card"><div class="l">🇹🇼 台灣</div><div class="v">${fmt(twNow)}</div><div class="s">${etf.n ? '轉入 ' + fmt(twSum) : tw.length + ' 筆'}</div></div>
       <div class="sv-card"><div class="l">🇻🇳 越南</div><div class="v">${fmt(vnTwd)}</div><div class="s">₫ ${fmt(vnVnd)} · ${vn.length} 筆</div></div>
     </div>
 
@@ -1756,12 +1759,10 @@ function renderSavings() {
     ${SV_OPEN.vn ? (depCards || '<div class="sv-empty">還沒有越南定存，按「＋ 新增」記一筆</div>') : ''}
 
     <div class="sv-sec">
-      ${svTitle('tw', '🇹🇼 台灣儲蓄', `${tw.length} 筆 · 累計 NT$ <b>${fmt(twSum)}</b>`)}
+      ${svTitle('tw', '🇹🇼 台灣儲蓄', twSumTxt)}
       <button class="sv-add" onclick="quickTwSaving(${lastTw})">＋ 本月 ${fmt(lastTw)}</button>
     </div>
-    ${SV_OPEN.tw ? (twRows ? `<div class="day-group">${twRows}</div>` + twMore : '<div class="sv-empty">還沒有台灣儲蓄</div>') : ''}
-
-    ${etfSectionHTML(twSum)}
+    ${SV_OPEN.tw ? '<div class="sv-sub" style="margin-top:4px"><span>💰 轉給太太</span></div>' + (twRows ? `<div class="day-group">${twRows}</div>` + twMore : '<div class="sv-empty">還沒有台灣儲蓄</div>') + etf.html : ''}
     <div class="list-caption">儲蓄不算消費，但會從每月可用資金扣除</div>
   `;
 }
