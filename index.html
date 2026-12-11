@@ -287,6 +287,23 @@ canvas { width: 100% !important; }
 .dep-ai-row .tag.dup { background: #1e293b; color: #94a3b8; }
 .dep-ai-row .tag.warn { background: #422006; color: #fbbf24; }
 .dep-more { width: 100%; background: transparent; border: 1px dashed #334155; color: #94a3b8; border-radius: 10px; padding: 7px; font-size: 12px; font-family: 'Noto Sans TC', sans-serif; cursor: pointer; margin-bottom: 6px; }
+.sv-total { display: flex; justify-content: space-between; align-items: center; border: 1px solid #a16207; background: #1f1806; border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
+.sv-total .l { font-size: 12px; color: #fcd34d; font-weight: 700; }
+.sv-total .l small { display: block; font-size: 10.5px; color: #a8a29e; font-weight: 500; margin-top: 3px; font-family: 'DM Mono', monospace; }
+.sv-total .v { font-size: 22px; font-weight: 700; color: #fbbf24; font-family: 'DM Mono', monospace; }
+.svb { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+.svb-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.svb-h .tt { font-size: 14px; font-weight: 700; color: var(--text); white-space: nowrap; }
+.svb-h .tt .car { display: inline-block; width: 14px; font-size: 10px; color: #64748b; transition: transform .15s; }
+.svb-h .tt .car.open { transform: rotate(90deg); }
+.svb-h .mm { font-size: 10.5px; color: #94a3b8; margin: 3px 0 0 14px; line-height: 1.5; }
+.svb-h .mm .up { color: #f87171; } .svb-h .mm .dn { color: #4ade80; }
+.svb-h .vv { font-size: 18px; font-weight: 700; color: var(--text); font-family: 'DM Mono', monospace; white-space: nowrap; }
+.svb-b { padding: 2px 10px 10px; border-top: 1px solid var(--border); }
+.svb-lab { font-size: 11px; color: #94a3b8; font-weight: 600; margin: 10px 2px 5px; }
+.svb .dep-card, .svb .etf-sum, .svb .day-group { background: rgba(255,255,255,.03); }
+.svb-act { display: flex; gap: 6px; margin-top: 10px; }
+.svb-act .sv-add { flex: 1; padding: 8px 4px; }
 .sv-empty { font-size: 11px; color: var(--text3); text-align: center; padding: 12px 0; border: 1px dashed var(--border2); border-radius: 10px; }
 
 /* ── 未寫入提示列 ── */
@@ -1098,7 +1115,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.14.5';
+const VERSION    = 'v5.15.0';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -1650,11 +1667,11 @@ function etfPart(twSum) {
   const sub = `<div class="sv-sub"><span>📈 台股 ETF</span><div style="display:flex;gap:6px">
       <button class="sv-add" onclick="document.getElementById('etf-ai-file').click()">📷 截圖辨識</button>
       <button class="sv-add" onclick="openEtfModal()">＋ 買進</button></div></div>`;
-  if (!ETF_LIST.length) return { n: 0, cost: 0, value: 0, pl: 0, brief: '', html: sub + '<div class="sv-empty">還沒有 ETF，按「＋ 買進」記一筆</div>' };
+  if (!ETF_LIST.length) return { n: 0, cost: 0, value: 0, pl: 0, brief: '', sums: '', list: '' };
   const briefs = [];
   const bySym = {};
   ETF_LIST.forEach(x => { (bySym[x.sym] = bySym[x.sym] || { sym: x.sym, name: '', shares: 0, cost: 0 }); const g = bySym[x.sym]; g.name = x.name || g.name; g.shares += etfShares(x); g.cost += etfCost(x); });
-  let costAll = 0, mvAll = 0, mvOk = true, lotsAll = 0;
+  let costAll = 0, mvAll = 0, mvOk = true, lotsAll = 0, plSum = 0;
   const sums = Object.values(bySym).map(g => {
     costAll += g.cost;
     const q = ETF_QUOTES[g.sym];
@@ -1664,6 +1681,7 @@ function etfPart(twSum) {
     const sellCost = mv != null ? Math.max(20, Math.floor(mv * 0.001425)) + Math.floor(mv * taxR) : 0;
     const pl = mv != null ? mv - sellCost - g.cost : null;
     const plPct = pl != null && g.cost ? pl / g.cost * 100 : null;
+    if (pl != null) plSum += pl;
     const be = g.shares ? g.cost / (g.shares * (1 - 0.001425 - taxR)) : 0;   // 損益平衡點
     lotsAll += g.shares / 1000; if (mv != null) mvAll += mv; else mvOk = false;
     const t = q ? new Date(q.time) : null;
@@ -1671,8 +1689,7 @@ function etfPart(twSum) {
     const avg = g.shares ? g.cost / g.shares : 0;             // 均價（含手續費）
     const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
     const sg = v => (v > 0 ? '+' : '') ;
-    briefs.push(`${esc(g.sym)} ${esc(g.name || ETF_NAMES[g.sym] || '')} · <b>${fmt(g.shares / 1000)}</b> 張 · 均價 <b>${avg.toFixed(2)}</b>` +
-      (q ? ` · 現價 ${(+q.price).toFixed(2)} <span class="${cls(pl)}">${sg(pl)}${fmt(pl)}（${sg(pl)}${plPct.toFixed(2)}%）</span>` : ''));
+    briefs.push(`${esc(g.sym)} ${esc(g.name || ETF_NAMES[g.sym] || '')} ${fmt(g.shares / 1000)} 張 · 均價 ${avg.toFixed(2)}` + (q ? ` → 現價 ${(+q.price).toFixed(2)}` : ''));
     return `<div class="etf-sum">
       <div class="h"><span class="nm">${esc(g.sym)} ${esc(g.name || ETF_NAMES[g.sym] || '')} · ${fmt(g.shares / 1000)} 張</span>
         <span class="px" onclick="setEtfPrice('${esc(g.sym)}')"><small>${tTxt}</small></span></div>
@@ -1695,7 +1712,7 @@ function etfPart(twSum) {
     ? `轉入 <b>${fmt(twSum)}</b> − ETF 成本 <b>${fmt(costAll)}</b> ＝ 現金 <b>${fmt(left)}</b>`
     : `ETF 成本 <b>${fmt(costAll)}</b> 比轉入 <b>${fmt(twSum)}</b> 多 <b style="color:#fbbf24">${fmt(-left)}</b>（用了其他的錢）`;
   const value = mvOk ? mvAll : costAll;   // 沒股價時用成本
-  return { n: ETF_LIST.length, cost: costAll, value, pl: mvOk ? mvAll - costAll : null, brief: briefs.join('<br>'), html: sub + sums + list + `<div class="etf-left">${leftTxt}</div>` };
+  return { n: ETF_LIST.length, cost: costAll, value, pl: mvOk ? plSum : null, brief: briefs.join('<br>'), sums, list };
 }
 
 let _depExpanded = false, _twExpanded = false;
@@ -1753,31 +1770,41 @@ function renderSavings() {
   const etf = etfPart(twSum);
   const twCash = twSum - etf.cost;
   const twNow = twCash + etf.value;
-  const twSumTxt = etf.n
-    ? etf.brief
-    : `${tw.length} 筆 · 累計 NT$ <b>${fmt(twSum)}</b>`;
-  page.innerHTML = `
-    <div class="sv-cards">
-      <div class="sv-card total"><div class="l">🏦 總儲蓄</div><div class="v">${fmt(twNow + vnTwd)}</div><div class="s">台幣約當</div></div>
-      <div class="sv-card"><div class="l">🇹🇼 台灣</div><div class="v">${fmt(twNow)}</div><div class="s">${etf.n ? '轉入 ' + fmt(twSum) : tw.length + ' 筆'}</div></div>
-      <div class="sv-card"><div class="l">🇻🇳 越南</div><div class="v">${fmt(vnTwd)}</div><div class="s">₫ ${fmt(vnVnd)} · ${vn.length} 筆</div></div>
-    </div>
-
-    <div class="sv-sec">
-      ${svTitle('vn', '🇻🇳 越南定存', `${deps.length} 筆 · 到期 ₫ <b>${fmt(vnTotal)}</b>`)}
-      <div style="display:flex;gap:6px">
-        <button class="sv-add" onclick="document.getElementById('dep-ai-file').click()">📷 截圖辨識</button>
-        <button class="sv-add" onclick="openDepositModal()">＋ 新增</button>
+  const box = (k, title, value, meta, body) => `
+    <div class="svb">
+      <div class="svb-h" onclick="svToggle('${k}')">
+        <div style="min-width:0"><div class="tt"><span class="car${SV_OPEN[k] ? ' open' : ''}">▶</span>${title}</div><div class="mm">${meta}</div></div>
+        <div class="vv">${value}</div>
       </div>
-    </div>
-    ${SV_OPEN.vn ? (depCards || '<div class="sv-empty">還沒有越南定存，按「＋ 新增」記一筆</div>') : ''}
+      ${SV_OPEN[k] ? `<div class="svb-b">${body}</div>` : ''}
+    </div>`;
 
-    <div class="sv-sec">
-      ${svTitle('tw', '🇹🇼 台灣儲蓄', twSumTxt)}
+  const vnBody = (depCards || '<div class="sv-empty" style="margin-top:10px">還沒有越南定存</div>').replace(/^/, '<div style="height:8px"></div>') + `
+    <div class="svb-act">
+      <button class="sv-add" onclick="document.getElementById('dep-ai-file').click()">📷 截圖辨識</button>
+      <button class="sv-add" onclick="openDepositModal()">＋ 新增定存</button>
+    </div>`;
+  const twMeta = etf.n
+    ? `ETF ${fmt(etf.value)}${etf.pl != null ? ` <span class="${etf.pl > 0 ? 'up' : etf.pl < 0 ? 'dn' : ''}">(${etf.pl > 0 ? '+' : ''}${fmt(etf.pl)})</span>` : ''} · 現金 ${fmt(twCash)} · 轉入 ${fmt(twSum)}`
+    : `轉入 ${fmt(twSum)} · ${tw.length} 筆`;
+  const twBody = (etf.n ? `<div class="svb-lab">📈 持股</div>${etf.sums}<div class="svb-lab">買進紀錄</div>${etf.list}` : '') + `
+    <div class="svb-lab">💰 轉給太太</div>
+    ${twRows ? `<div class="day-group">${twRows}</div>` + twMore : '<div class="sv-empty">還沒有台灣儲蓄</div>'}
+    ${twCash < 0 ? `<div class="etf-left">ETF 成本比轉入多 <b style="color:#fbbf24">${fmt(-twCash)}</b>（用了其他的錢）</div>` : ''}
+    <div class="svb-act">
       <button class="sv-add" onclick="quickTwSaving(${lastTw})">＋ 本月 ${fmt(lastTw)}</button>
+      <button class="sv-add" onclick="document.getElementById('etf-ai-file').click()">📷 截圖買進</button>
+      <button class="sv-add" onclick="openEtfModal()">＋ 買進 ETF</button>
+    </div>`;
+
+  page.innerHTML = `
+    <div class="sv-total">
+      <div class="l">🏦 總儲蓄<small>台灣 ${fmt(twNow)} ＋ 越南 ${fmt(vnTwd)}</small></div>
+      <div class="v">${fmt(twNow + vnTwd)}</div>
     </div>
-    ${SV_OPEN.tw ? '<div class="sv-sub" style="margin-top:4px"><span>💰 轉給太太</span></div>' + (twRows ? `<div class="day-group">${twRows}</div>` + twMore : '<div class="sv-empty">還沒有台灣儲蓄</div>') + etf.html : ''}
-    <div class="list-caption">儲蓄不算消費，但會從每月可用資金扣除</div>
+    ${box('tw', '🇹🇼 台灣儲蓄', fmt(twNow), (etf.n ? etf.brief + '<br>' : '') + twMeta, twBody)}
+    ${box('vn', '🇻🇳 越南定存', '≈' + fmt(vnTwd), `₫ ${fmt(vnVnd)} · ${deps.length} 筆<br>到期本利和 ₫ ${fmt(vnTotal)}`, vnBody)}
+    <div class="list-caption">儲蓄不算消費，但會從每月可用資金扣除（台幣約當）</div>
   `;
 }
 
