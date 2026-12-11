@@ -256,6 +256,19 @@ canvas { width: 100% !important; }
 .dep-badge.soon { background: #422006; color: #fbbf24; }
 .dep-line { font-size: 10.5px; color: var(--text3); margin-top: 2px; font-family: 'DM Mono', monospace; }
 .dep-line b { color: #4ade80; font-weight: 600; }
+.etf-sum { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; margin-bottom: 6px; }
+.etf-sum .h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.etf-sum .nm { font-size: 13px; font-weight: 700; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.etf-sum .px { font-family: 'DM Mono', monospace; font-size: 13px; color: #fbbf24; cursor: pointer; flex-shrink: 0; }
+.etf-sum .px small { font-size: 10px; color: #64748b; margin-left: 4px; }
+.etf-sum .g { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 6px; }
+.etf-sum .g div { font-size: 10.5px; color: #64748b; }
+.etf-sum .g b { display: block; font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text); font-weight: 600; }
+.etf-sum .g b.up { color: #f87171; } .etf-sum .g b.dn { color: #4ade80; }
+.etf-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 11px; font-size: 12px; color: var(--text2, #cbd5e1); border-bottom: 1px solid #1f2937; cursor: pointer; }
+.etf-row span:last-child { font-family: 'DM Mono', monospace; color: var(--text); }
+.etf-left { font-size: 11px; color: #94a3b8; padding: 6px 2px 2px; line-height: 1.5; }
+.etf-left b { font-family: 'DM Mono', monospace; color: var(--text); }
 .sv-preview { font-size: 11px; color: #93c5fd; background: #0f2444; border: 1px solid #1e3a8a; border-radius: 8px; padding: 7px 10px; margin-bottom: 4px; min-height: 18px; line-height: 1.6; }
 .dep-ai-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 4px; border-bottom: 1px solid #1f2937; }
 .dep-ai-row input { margin-top: 3px; width: 18px; height: 18px; flex-shrink: 0; accent-color: #f59e0b; }
@@ -886,6 +899,53 @@ textarea { resize: none; height: 64px; }
   </div>
 </div>
 
+<div class="modal-overlay" id="etf-modal" style="display:none" onclick="if(event.target===this)closeEtfModal()">
+  <div class="modal-box" onclick="event.stopPropagation()">
+    <div class="modal-title">
+      <span id="etf-title">📈 買進 ETF</span>
+      <button class="modal-close" onclick="closeEtfModal()">✕</button>
+    </div>
+    <div class="form-row" style="margin-bottom:12px">
+      <div>
+        <label class="form-label">代號 *</label>
+        <input type="text" id="etf-sym" inputmode="numeric" placeholder="0053" autocomplete="off">
+      </div>
+      <div>
+        <label class="form-label">名稱</label>
+        <input type="text" id="etf-name" placeholder="元大科技市值" autocomplete="off">
+      </div>
+    </div>
+    <div class="form-row" style="margin-bottom:12px">
+      <div>
+        <label class="form-label">買進日</label>
+        <input type="date" id="etf-date">
+      </div>
+      <div>
+        <label class="form-label">張數 *（1 張＝1000 股）</label>
+        <div style="display:flex;gap:6px">
+          <input type="number" id="etf-lots" inputmode="decimal" placeholder="1" step="0.001" style="flex:1;min-width:0" oninput="etfPreview()">
+          <button type="button" class="pill" onclick="setEtfLots(1)" style="flex-shrink:0">1</button>
+          <button type="button" class="pill" onclick="setEtfLots(2)" style="flex-shrink:0">2</button>
+        </div>
+      </div>
+    </div>
+    <div class="form-row" style="margin-bottom:12px">
+      <div>
+        <label class="form-label">成交價 *</label>
+        <input type="number" id="etf-price" inputmode="decimal" placeholder="24.88" step="0.01" oninput="etfPreview(true)">
+      </div>
+      <div>
+        <label class="form-label">手續費</label>
+        <input type="number" id="etf-fee" inputmode="numeric" placeholder="自動 0.1425%" oninput="etfPreview()">
+      </div>
+    </div>
+    <div class="sv-preview" id="etf-preview"></div>
+    <div class="modal-actions" id="etf-actions" style="grid-template-columns:1fr">
+      <button class="btn-primary" onclick="saveEtf()">💾 儲存</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="sv-modal" style="display:none" onclick="if(event.target===this)closeDepositModal()">
   <div class="modal-box" onclick="event.stopPropagation()">
     <div class="modal-title">
@@ -1016,7 +1076,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.13.0';
+const VERSION    = 'v5.14.0';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -1344,7 +1404,7 @@ function renderCurrentTab() {
   else if (currentTab === 'total') renderTotal();
   else if (currentTab === 'list') renderList();
   else if (currentTab === 'reimburse') renderReimburse();
-  else if (currentTab === 'savings') renderSavings();
+  else if (currentTab === 'savings') { renderSavings(); etfSync(); }
 }
 
 // ════════════════════════════════════
@@ -1375,6 +1435,149 @@ function depositInfo(r) {
   return info;
 }
 const ymd = d => `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
+
+// ── 台股 ETF（太太用台灣儲蓄買的）：清單存 Apps Script，手機另存一份 ──
+let ETF_LIST = [], ETF_QUOTES = {}, _etfExpanded = false, _etfSyncAt = 0, _etfSyncing = false;
+try { ETF_LIST = JSON.parse(localStorage.getItem('etf_list') || '[]') || []; } catch(e) {}
+try { ETF_QUOTES = JSON.parse(localStorage.getItem('etf_quotes') || '{}') || {}; } catch(e) {}
+const ETF_NAMES = { '0053': '元大科技市值', '0050': '元大台灣50', '0056': '元大高股息', '006208': '富邦台50', '00878': '國泰永續高股息' };
+const etfShares = x => Math.round((parseFloat(x.lots) || 0) * 1000);
+const etfAutoFee = (price, lots) => { const v = price * Math.round(lots * 1000); return v ? Math.max(20, Math.floor(v * 0.001425)) : 0; };
+const etfCost = x => Math.round((parseFloat(x.price) || 0) * etfShares(x) + (parseFloat(x.fee) || 0));
+function etfSaveLocal() {
+  try { localStorage.setItem('etf_list', JSON.stringify(ETF_LIST)); localStorage.setItem('etf_quotes', JSON.stringify(ETF_QUOTES)); } catch(e) {}
+}
+async function etfSync(force) {
+  if (_etfSyncing || (!force && Date.now() - _etfSyncAt < 5 * 60000)) return;
+  _etfSyncing = true;
+  try {
+    const syms = [...new Set(ETF_LIST.map(x => x.sym))].join(',');
+    const res = await fetch(`${WEBHOOK}?action=etf&symbols=${encodeURIComponent(syms)}`);
+    const d = await res.json();
+    if (d.success && Array.isArray(d.list)) {
+      _etfSyncAt = Date.now();
+      if (d.list.length || !ETF_LIST.length) ETF_LIST = d.list;
+      else etfPush();   // 雲端還沒有資料：把手機上的傳上去
+      Object.entries(d.quotes || {}).forEach(([s, q]) => { ETF_QUOTES[s] = { ...q, manual: false }; });
+      etfSaveLocal();
+      if (currentTab === 'savings') renderSavings();
+    }
+  } catch(e) {} finally { _etfSyncing = false; }
+}
+async function etfPush() {
+  etfSaveLocal();
+  try {
+    const res = await fetch(`${WEBHOOK}?action=etfSave&data=${encodeURIComponent(JSON.stringify(ETF_LIST))}`);
+    const d = await res.json();
+    if (!d.success) throw new Error(d.message || '');
+  } catch(e) { showToast('⚠️ ETF 只存在手機，雲端同步失敗（Apps Script 要更新到 v7）', 'err'); }
+}
+function setEtfPrice(sym) {
+  const q = ETF_QUOTES[sym];
+  const v = prompt(`${sym} 目前股價（自動抓不到時手動填）`, q ? q.price : '');
+  if (v === null) return;
+  const p = parseFloat(v);
+  if (!(p > 0)) return;
+  ETF_QUOTES[sym] = { price: p, time: Date.now(), src: '手動', manual: true };
+  etfSaveLocal(); renderSavings();
+}
+
+let _etfEditId = null;
+function openEtfModal(id) {
+  const x = id ? ETF_LIST.find(e => e.id === id) : null;
+  _etfEditId = x ? id : null;
+  const last = ETF_LIST[ETF_LIST.length - 1];
+  const sym = x ? x.sym : (last ? last.sym : '0053');
+  document.getElementById('etf-title').textContent = x ? '📈 修改 ETF 買進' : '📈 買進 ETF';
+  document.getElementById('etf-sym').value = sym;
+  document.getElementById('etf-name').value = x ? (x.name || '') : (last && last.sym === sym ? last.name : (ETF_NAMES[sym] || ''));
+  document.getElementById('etf-date').value = x ? x.date : todayStr();
+  document.getElementById('etf-lots').value = x ? x.lots : '';
+  document.getElementById('etf-price').value = x ? x.price : (ETF_QUOTES[sym] ? ETF_QUOTES[sym].price : '');
+  document.getElementById('etf-fee').value = x ? x.fee : '';
+  document.getElementById('etf-fee').dataset.auto = x ? '' : '1';
+  document.getElementById('etf-actions').style.gridTemplateColumns = x ? '1fr 2fr' : '1fr';
+  document.getElementById('etf-actions').innerHTML = (x ? '<button class="btn-secondary" onclick="deleteEtf()" style="color:#f87171">🗑 刪除</button>' : '') +
+    '<button class="btn-primary" onclick="saveEtf()">💾 儲存</button>';
+  etfPreview();
+  document.getElementById('etf-modal').style.display = 'flex';
+}
+function closeEtfModal() { document.getElementById('etf-modal').style.display = 'none'; }
+function setEtfLots(n) { document.getElementById('etf-lots').value = n; etfPreview(true); }
+function etfPreview(recalcFee) {
+  const lots = parseFloat(document.getElementById('etf-lots').value) || 0;
+  const price = parseFloat(document.getElementById('etf-price').value) || 0;
+  const feeEl = document.getElementById('etf-fee');
+  if (recalcFee && feeEl.dataset.auto) feeEl.value = etfAutoFee(price, lots) || '';
+  if (document.activeElement === feeEl) feeEl.dataset.auto = '';
+  const fee = parseFloat(feeEl.value) || 0;
+  const amt = Math.round(price * Math.round(lots * 1000));
+  document.getElementById('etf-preview').innerHTML = lots && price
+    ? `${fmt(Math.round(lots * 1000))} 股 × ${price} = NT$ ${fmt(amt)}　＋手續費 ${fmt(fee)}<br>成本 <b>NT$ ${fmt(amt + fee)}</b>（不從每月 170,000 扣，是台灣儲蓄買的）`
+    : '填張數和成交價後計算成本';
+}
+function saveEtf() {
+  const sym = document.getElementById('etf-sym').value.trim().toUpperCase();
+  const lots = parseFloat(document.getElementById('etf-lots').value);
+  const price = parseFloat(document.getElementById('etf-price').value);
+  if (!sym || !(lots > 0) || !(price > 0)) { showToast('❌ 請填代號、張數、成交價', 'err'); return; }
+  const feeV = document.getElementById('etf-fee').value;
+  const rec = {
+    id: _etfEditId || ('e' + Date.now()),
+    date: document.getElementById('etf-date').value || todayStr(),
+    sym, name: document.getElementById('etf-name').value.trim() || ETF_NAMES[sym] || '',
+    lots, price, fee: feeV === '' ? etfAutoFee(price, lots) : Math.round(parseFloat(feeV) || 0),
+  };
+  if (_etfEditId) ETF_LIST = ETF_LIST.map(e => e.id === _etfEditId ? rec : e);
+  else ETF_LIST.push(rec);
+  ETF_LIST.sort((a, b) => a.date.localeCompare(b.date));
+  closeEtfModal(); renderSavings();
+  showToast(`✅ 已記 ${sym} ${lots} 張`, 'ok');
+  etfPush().then(() => { if (!ETF_QUOTES[sym]) etfSync(true); });
+}
+function deleteEtf() {
+  if (!_etfEditId || !confirm('刪除這筆 ETF 買進紀錄？')) return;
+  ETF_LIST = ETF_LIST.filter(e => e.id !== _etfEditId);
+  closeEtfModal(); renderSavings(); etfPush();
+}
+
+function etfSectionHTML(twSum) {
+  const head = `<div class="sv-sec">
+      <div class="t">📈 台股 ETF<small>太太用台灣儲蓄買的</small></div>
+      <button class="sv-add" onclick="openEtfModal()">＋ 買進</button>
+    </div>`;
+  if (!ETF_LIST.length) return head + '<div class="sv-empty">還沒有 ETF，按「＋ 買進」記一筆</div>';
+  const bySym = {};
+  ETF_LIST.forEach(x => { (bySym[x.sym] = bySym[x.sym] || { sym: x.sym, name: '', shares: 0, cost: 0 }); const g = bySym[x.sym]; g.name = x.name || g.name; g.shares += etfShares(x); g.cost += etfCost(x); });
+  let costAll = 0;
+  const sums = Object.values(bySym).map(g => {
+    costAll += g.cost;
+    const q = ETF_QUOTES[g.sym];
+    const mv = q ? Math.round(q.price * g.shares) : null;
+    const pl = mv != null ? mv - g.cost : null;
+    const t = q ? new Date(q.time) : null;
+    const tTxt = t ? `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}${q.manual ? ' 手動' : ''}` : '點此填股價';
+    return `<div class="etf-sum">
+      <div class="h"><span class="nm">${esc(g.sym)} ${esc(g.name || ETF_NAMES[g.sym] || '')} · ${fmt(g.shares / 1000)} 張</span>
+        <span class="px" onclick="setEtfPrice('${esc(g.sym)}')">${q ? q.price : '—'}<small>${tTxt}</small></span></div>
+      <div class="g">
+        <div>成本<b>${fmt(g.cost)}</b></div>
+        <div>市值<b>${mv != null ? fmt(mv) : '—'}</b></div>
+        <div>損益<b class="${pl > 0 ? 'up' : pl < 0 ? 'dn' : ''}">${pl != null ? (pl > 0 ? '+' : '') + fmt(pl) + (g.cost ? `<small style="font-size:10px"> ${(pl / g.cost * 100).toFixed(1)}%</small>` : '') : '—'}</b></div>
+      </div>
+    </div>`;
+  }).join('');
+  const rows = [...ETF_LIST].reverse();
+  const rowHTML = x => `<div class="etf-row" onclick="openEtfModal('${x.id}')"><span>${x.date.slice(5).replace('-', '/')} · ${esc(x.sym)} ${fmt(x.lots)} 張 @ ${x.price}</span><span>${fmt(etfCost(x))}</span></div>`;
+  const SHOW = 2, hid = Math.max(0, rows.length - SHOW);
+  const list = `<div class="day-group">${rows.slice(0, SHOW).map(rowHTML).join('')}${hid && _etfExpanded ? rows.slice(SHOW).map(rowHTML).join('') : ''}</div>` +
+    (hid ? `<button class="dep-more" onclick="_etfExpanded=!_etfExpanded;renderSavings()">${_etfExpanded ? '▲ 收起' : `▼ 展開其他 ${hid} 筆`}</button>` : '');
+  const left = twSum - costAll;
+  const leftTxt = left >= 0
+    ? `台灣儲蓄 <b>${fmt(twSum)}</b> − ETF 成本 <b>${fmt(costAll)}</b> ＝ 還沒投入 <b>${fmt(left)}</b>`
+    : `ETF 成本 <b>${fmt(costAll)}</b> 比台灣儲蓄 <b>${fmt(twSum)}</b> 多 <b style="color:#fbbf24">${fmt(-left)}</b>（用了其他的錢）`;
+  return head + sums + list + `<div class="etf-left">${leftTxt}</div>`;
+}
 
 let _depExpanded = false;
 function renderSavings() {
@@ -1441,6 +1644,8 @@ function renderSavings() {
       <button class="sv-add" onclick="quickTwSaving(${lastTw})">＋ 本月 ${fmt(lastTw)}</button>
     </div>
     ${twRows ? `<div class="day-group">${twRows}</div>` : '<div class="sv-empty">還沒有台灣儲蓄</div>'}
+
+    ${etfSectionHTML(twSum)}
     <div class="list-caption">儲蓄不算消費，但會從每月可用資金扣除</div>
   `;
 }
