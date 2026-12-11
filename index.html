@@ -267,7 +267,8 @@ canvas { width: 100% !important; }
 .etf-sum .nm { font-size: 13px; font-weight: 700; color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .etf-sum .px { font-family: 'DM Mono', monospace; font-size: 13px; color: #fbbf24; cursor: pointer; flex-shrink: 0; }
 .etf-sum .px small { font-size: 10px; color: #64748b; margin-left: 4px; }
-.etf-sum .g { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 6px; }
+.etf-sum .g { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; margin-top: 6px; }
+.etf-sum .ft { font-size: 10.5px; color: #64748b; margin-top: 5px; font-family: 'DM Mono', monospace; }
 .etf-sum .g div { font-size: 10.5px; color: #64748b; }
 .etf-sum .g b { display: block; font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text); font-weight: 600; }
 .etf-sum .g b.up { color: #f87171; } .etf-sum .g b.dn { color: #4ade80; }
@@ -1097,7 +1098,7 @@ textarea { resize: none; height: 64px; }
 // ════════════════════════════════════
 //  設定
 // ════════════════════════════════════
-const VERSION    = 'v5.14.3';
+const VERSION    = 'v5.14.4';
 const SHEET_ID   = '1lOCs8X7fzhApCoKBIp35OogqbF2Y-VVVCF3hS19q6d4';
 const GID        = '259728202';
 const CSV_URL    = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
@@ -1649,7 +1650,8 @@ function etfPart(twSum) {
   const sub = `<div class="sv-sub"><span>📈 台股 ETF</span><div style="display:flex;gap:6px">
       <button class="sv-add" onclick="document.getElementById('etf-ai-file').click()">📷 截圖辨識</button>
       <button class="sv-add" onclick="openEtfModal()">＋ 買進</button></div></div>`;
-  if (!ETF_LIST.length) return { n: 0, cost: 0, value: 0, pl: 0, html: sub + '<div class="sv-empty">還沒有 ETF，按「＋ 買進」記一筆</div>' };
+  if (!ETF_LIST.length) return { n: 0, cost: 0, value: 0, pl: 0, brief: '', html: sub + '<div class="sv-empty">還沒有 ETF，按「＋ 買進」記一筆</div>' };
+  const briefs = [];
   const bySym = {};
   ETF_LIST.forEach(x => { (bySym[x.sym] = bySym[x.sym] || { sym: x.sym, name: '', shares: 0, cost: 0 }); const g = bySym[x.sym]; g.name = x.name || g.name; g.shares += etfShares(x); g.cost += etfCost(x); });
   let costAll = 0, mvAll = 0, mvOk = true, lotsAll = 0;
@@ -1661,14 +1663,22 @@ function etfPart(twSum) {
     lotsAll += g.shares / 1000; if (mv != null) mvAll += mv; else mvOk = false;
     const t = q ? new Date(q.time) : null;
     const tTxt = t ? `${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}${q.manual ? ' 手動' : ''}` : '點此填股價';
+    const avg = g.shares ? g.cost / g.shares : 0;             // 均價（含手續費）
+    const diff = q && avg ? (q.price - avg) / avg * 100 : null;
+    const cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+    const sg = v => (v > 0 ? '+' : '') ;
+    briefs.push(`${esc(g.sym)} ${esc(g.name || ETF_NAMES[g.sym] || '')} · <b>${fmt(g.shares / 1000)}</b> 張 · 均價 <b>${avg.toFixed(2)}</b>` +
+      (q ? ` · 現價 ${(+q.price).toFixed(2)} <span class="${cls(diff)}">${sg(diff)}${diff.toFixed(1)}%</span>` : ''));
     return `<div class="etf-sum">
       <div class="h"><span class="nm">${esc(g.sym)} ${esc(g.name || ETF_NAMES[g.sym] || '')} · ${fmt(g.shares / 1000)} 張</span>
-        <span class="px" onclick="setEtfPrice('${esc(g.sym)}')">${q ? q.price : '—'}<small>${tTxt}</small></span></div>
+        <span class="px" onclick="setEtfPrice('${esc(g.sym)}')"><small>${tTxt}</small></span></div>
       <div class="g">
-        <div>成本<b>${fmt(g.cost)}</b></div>
-        <div>市值<b>${mv != null ? fmt(mv) : '—'}</b></div>
-        <div>損益<b class="${pl > 0 ? 'up' : pl < 0 ? 'dn' : ''}">${pl != null ? (pl > 0 ? '+' : '') + fmt(pl) + (g.cost ? `<small style="font-size:10px"> ${(pl / g.cost * 100).toFixed(1)}%</small>` : '') : '—'}</b></div>
+        <div>均價<b>${avg.toFixed(2)}</b></div>
+        <div onclick="setEtfPrice('${esc(g.sym)}')" style="cursor:pointer">現價<b style="color:#fbbf24">${q ? (+q.price).toFixed(2) : '—'}</b></div>
+        <div>差異<b class="${cls(diff)}">${diff != null ? sg(diff) + diff.toFixed(2) + '%' : '—'}</b></div>
+        <div>損益<b class="${cls(pl)}">${pl != null ? sg(pl) + fmt(pl) : '—'}</b></div>
       </div>
+      <div class="ft">成本 ${fmt(g.cost)} → 市值 ${mv != null ? fmt(mv) : '—'}</div>
     </div>`;
   }).join('');
   const rows = [...ETF_LIST].reverse();
@@ -1681,7 +1691,7 @@ function etfPart(twSum) {
     ? `轉入 <b>${fmt(twSum)}</b> − ETF 成本 <b>${fmt(costAll)}</b> ＝ 現金 <b>${fmt(left)}</b>`
     : `ETF 成本 <b>${fmt(costAll)}</b> 比轉入 <b>${fmt(twSum)}</b> 多 <b style="color:#fbbf24">${fmt(-left)}</b>（用了其他的錢）`;
   const value = mvOk ? mvAll : costAll;   // 沒股價時用成本
-  return { n: ETF_LIST.length, cost: costAll, value, pl: mvOk ? mvAll - costAll : null, html: sub + sums + list + `<div class="etf-left">${leftTxt}</div>` };
+  return { n: ETF_LIST.length, cost: costAll, value, pl: mvOk ? mvAll - costAll : null, brief: briefs.join('<br>'), html: sub + sums + list + `<div class="etf-left">${leftTxt}</div>` };
 }
 
 let _depExpanded = false, _twExpanded = false;
@@ -1740,7 +1750,7 @@ function renderSavings() {
   const twCash = twSum - etf.cost;
   const twNow = twCash + etf.value;
   const twSumTxt = etf.n
-    ? `現值 <b>${fmt(twNow)}</b> · ETF ${fmt(etf.value)} · 現金 ${fmt(twCash)}`
+    ? etf.brief
     : `${tw.length} 筆 · 累計 NT$ <b>${fmt(twSum)}</b>`;
   page.innerHTML = `
     <div class="sv-cards">
